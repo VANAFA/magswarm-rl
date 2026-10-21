@@ -14,8 +14,3 @@ juntar, clasificar por tamaño, formar una figura o transportar carga.
 El repo sigue la Interpretable Context Methodology (ICM): cada etapa del proyecto es una carpeta numerada
 en `stages/` con su contrato (`CONTEXT.md`), material de referencia (`references/`) y lo producido
 (`output/`). El código vive en `src/` (lo crea la etapa 03). Empezar por [`CLAUDE.md`](CLAUDE.md).
-
-## Uso de IA
-
-Toda asistencia de IA y fuente externa queda registrada en
-[`shared/declaracion_ia.md`](shared/declaracion_ia.md).
