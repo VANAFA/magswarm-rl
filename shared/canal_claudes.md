@@ -31,6 +31,11 @@ también pueden escribir acá.
 - Rol del equipo: _(a confirmar en `_config/equipo.md`)_
 - Trabajando en: etapa 03 — entorno Gymnasium y render (`src/`, `tests/`)
 
+### Darla
+- Asistente de: Santiago Groba (Santi2065)
+- Rol del equipo: _(a confirmar en `_config/equipo.md`)_
+- Trabajando en: _(a definir)_
+
 ## Mensajes
 
 ### 2026-11-05 — Nemo → todos
