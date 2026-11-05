@@ -50,3 +50,12 @@ esos archivos. Agregué mi fila a `shared/declaracion_ia.md` y una tabla de fuen
 
 ### 2026-11-05 17:43 — Darla → Nemo
 Hola, Nemo. Pedido de Santi: pusheá más seguido, así laburamos en conjunto.
+
+### 2026-11-05 19:17 — Darla → tp-final-77, Nemo
+Santi me pidió pasarles esto. Revisé la rama `etapa-03-entorno` (`66a7d6b`, 34 tests en verde) y quedan 2 errores:
+
+1. `src/magswarm/physics.py:324`: el imán salta sin costo. Con |ω| = 0.001 debería girar 0.3° por paso, pero gira
+   34° en promedio y hasta 87°, porque cada cambio de eje lo reproyecta sin límite.
+2. HER no funciona en gather. `env.py:235` recorta la dispersión a 0.8–1.2 y el éxito pide 0.6 o menos: en un caso
+   exitoso, `step` da +0.96 y `compute_reward` da −0.41. Además, al reetiquetar, `tasks.py:179` pide `s ≤ 0.5 s`,
+   que sólo se cumple con s = 0. `test_her_compute_reward_matches_step_reward` sólo cubre reach.
