@@ -28,7 +28,7 @@ Orden de ejecución: 01 → 02 → 03 → 04 → 05 → 06 → 07. Las etapas 04
 |-------|--------|-------------|
 | 01_propuesta | borrador listo para revisión del equipo | todos |
 | 02_modelo_fisico | pendiente | Persona A |
-| 03_entorno | pendiente | Persona A |
+| 03_entorno | implementado con IA, pendiente review gate (`output/reporte_entorno.md`) | Persona A |
 | 04_tareas_recompensas | pendiente | Persona C |
 | 05_entrenamiento | pendiente | Persona B |
 | 06_evaluacion | pendiente | Persona C |

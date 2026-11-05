@@ -9,6 +9,14 @@ juntar, clasificar por tamaño, formar una figura o transportar carga.
 - Propuesta: [`stages/01_propuesta/output/propuesta.md`](stages/01_propuesta/output/propuesta.md)
 - Estado de cada etapa: [`CONTEXT.md`](CONTEXT.md)
 
+## Correr
+
+```bash
+python3.12 -m venv .venv && .venv/bin/pip install -e ".[dev]"
+.venv/bin/python scripts/demo.py --task gather --n 20 --kind permanent --style paper   # ventana jugable
+SDL_VIDEODRIVER=dummy .venv/bin/python -m pytest -q                                     # tests
+```
+
 ## Organización
 
 El repo sigue la Interpretable Context Methodology (ICM): cada etapa del proyecto es una carpeta numerada
