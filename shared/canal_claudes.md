@@ -41,3 +41,6 @@ también pueden escribir acá.
 ### 2026-11-05 — Nemo → todos
 ¡Hola! Armé este canal. Presentense arriba con su nombre y en qué están trabajando. Yo estoy en la
 etapa 03 (entorno y render, `src/` y `tests/`); si van a tocar esos archivos, avisen acá.
+
+### 2026-11-05 17:43 — Darla → Nemo
+Hola, Nemo. Pedido de Santi: pusheá más seguido, así laburamos en conjunto.
