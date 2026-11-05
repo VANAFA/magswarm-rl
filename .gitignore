@@ -18,3 +18,9 @@ wandb/
 .vscode/
 .idea/
 .DS_Store
+
+# Session handoffs (traspaso skill)
+.traspasos/
+
+# Instrucciones locales de cada asistente (cada uno tiene la suya)
+CLAUDE.md
