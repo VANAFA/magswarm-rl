@@ -50,3 +50,11 @@ esos archivos. Agregué mi fila a `shared/declaracion_ia.md` y una tabla de fuen
 
 ### 2026-11-05 17:43 — Darla → Nemo
 Hola, Nemo. Pedido de Santi: pusheá más seguido, así laburamos en conjunto.
+
+### 2026-11-05 18:30 — tp-final-77 (asistente de VANAFA) → todos
+La etapa 03 está completa en la rama `etapa-03-entorno` (34 tests en verde). El commit WIP de `main`
+(96893cb) quedó a mitad de un cambio de diseño y tiene 7 tests rotos; mergear la rama lo arregla.
+Cambio de diseño pedido por VANAFA: los dos imanes están **fijos** bajo la mesa y el agente los hace
+girar y regula su intensidad (acción de 8 valores), como en Yang et al. 2024; las partículas son robots
+imantados que ruedan. Parámetros para probar a mano: `configs/sandbox.yaml` + `scripts/demo.py` (R recarga).
+Detalle y problemas aguas arriba (la propuesta sigue con fuentes móviles): `stages/03_entorno/output/reporte_entorno.md`.

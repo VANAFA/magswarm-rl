@@ -6,7 +6,7 @@ La etapa 07 lo incorpora al informe.
 | Fecha | Asistente (de quién) | Qué hizo | Archivos |
 |-------|----------------------|----------|----------|
 | 2026-11-05 | Nemo — Claude Opus 5.5 (VANAFA) | Creó el canal de coordinación entre asistentes y este registro; sacó `CLAUDE.md` del repo (gitignore) | `shared/canal_claudes.md`, `shared/declaracion_ia.md`, `.gitignore` |
-| 2026-11-05 | tp-final-77 — Claude Fable 5.1 y Claude Opus 5.5 (VANAFA) | Etapa 03: física (partículas blandas y permanentes), tareas N0/N2, `MagSwarmEnv`, render pygame (estilos "dark" y "paper"), baselines scripteados, demo interactiva, tests, reporte y gifs. Investigó entornos existentes (ninguno reutilizable entero) y el paper de Yang et al. 2024 (fulltext inaccesible, HTTP 403). Revisión humana pendiente | `src/magswarm/`, `scripts/demo.py`, `tests/`, `pyproject.toml`, `stages/03_entorno/output/`, `README.md`, `CONTEXT.md` |
+| 2026-11-05 | tp-final-77 — Claude Fable 5.1 y Claude Opus 5.5 (VANAFA) | Etapa 03: física (imanes fijos que giran, robots imantados con rodadura y partículas blandas), tareas N0/N2, `MagSwarmEnv`, render pygame (estilos "dark" y "paper"), baselines scripteados, demo interactiva, tests, reporte y gifs; actualizó la API de referencia al pedido de imanes fijos. Investigó entornos existentes (ninguno reutilizable entero) y el paper de Yang et al. 2024 (fulltext inaccesible, HTTP 403). Revisión humana pendiente | `src/magswarm/`, `scripts/demo.py`, `tests/`, `pyproject.toml`, `stages/03_entorno/output/`, `stages/03_entorno/references/api_entorno.md`, `README.md`, `CONTEXT.md` |
 
 ## Fuentes externas de código
 

@@ -74,6 +74,7 @@ class Renderer:
         show_moments: bool = True,
         show_chains: bool = True,
         show_hud: bool = True,
+        show_goal: bool = True,
         fps: int = 20,
         title: str = "MagSwarm-RL",
         style: str = "dark",
@@ -94,6 +95,7 @@ class Renderer:
         self.show_moments = show_moments
         self.show_chains = show_chains
         self.show_hud = show_hud
+        self.show_goal = show_goal
         self.fps = fps
         self.width = margin * 2 + table_px + (panel_px if show_hud else 0)
         self.height = margin * 2 + table_px
@@ -152,7 +154,7 @@ class Renderer:
             self._draw_field_lines(state, params)
         if self.show_arrows:
             self._draw_arrows(state, params)
-        if goal is not None:
+        if goal is not None and self.show_goal:
             self._draw_goal(goal, L)
         self._draw_sources(state, params)
         self._draw_particles(state, params)
@@ -212,7 +214,7 @@ class Renderer:
         self.surface.blit(surf, rect.topleft)
 
     def _trace_field_lines(self, state: SimState, params: PhysicsParams, seeds_per_source: int = 14,
-                           step: float = 0.05, max_steps: int = 220):
+                           step: float = 0.08, max_steps: int = 100):
         """Integrate the in-plane field direction forward and backward from seeds around each source."""
         L = params.table_size
         seeds, signs = [], []
@@ -451,7 +453,8 @@ class Renderer:
         line("MagSwarm-RL", self.c["TEXT"], self.font_big, 30)
         line(f"step {info.get('step', 0)}   t = {state.time:.2f}", self.c["TEXT_DIM"])
         succ = info.get("is_success", False)
-        line("SUCCESS" if succ else "running", self.c["GOAL"] if succ else self.c["TEXT_DIM"])
+        if self.show_goal:
+            line("SUCCESS" if succ else "running", self.c["GOAL"] if succ else self.c["TEXT_DIM"])
         y += 6
         for k in range(state.source_pos.shape[0]):
             d = state.source_dir[k]
@@ -466,6 +469,8 @@ class Renderer:
         line(f"particles: {state.n_particles}   sizes: " +
              ", ".join(f"{v:g}" for v in np.unique(state.particle_size)), self.c["TEXT_DIM"])
         skip = {"step", "is_success", "action_penalty"}
+        if not self.show_goal:  # goal metrics mean nothing without the goal on screen
+            skip |= set(info) - {"energy"}
         for k, v in info.items():
             if k in skip:
                 continue
@@ -484,14 +489,15 @@ class Renderer:
                     s.blit(lbl, (x0, y - 2))
                     self._bar(x0 + 44, y, self.panel_px - 80, 8, float(a[4 * k + j]), self.c["WALL"])
                     y += 13
-        hint_y = self.height - self.margin - 7 * 16
+        hint_y = self.height - self.margin - 8 * 16
         if y > hint_y:  # short window: no room for the key hints
             return
         y = hint_y
         for t in ["map: red = field up, blue = down,", "white = in-plane. Lines: in-plane B.",
                   "robots: arrow = magnetization M,", "dot = vertical part, link = chain",
                   "magnet: bar = moment, dashed = spin axis",
-                  "F map  G lines  V arrows  M moments", "P look  H hud  Tab ctrl  R reset  Esc"]:
+                  "F map  G lines  V arrows  M moments", "O goal  P look  H hud  Tab control",
+                  "R reload yaml  N new layout  Esc quit"]:
             line(t, self.c["TEXT_DIM"], self.font_small, 16)
 
     def _bar(self, x, y, w, h, value, color, signed=True):

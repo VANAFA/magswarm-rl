@@ -13,7 +13,7 @@ juntar, clasificar por tamaño, formar una figura o transportar carga.
 
 ```bash
 python3.12 -m venv .venv && .venv/bin/pip install -e ".[dev]"
-.venv/bin/python scripts/demo.py --task gather --n 20 --kind permanent --style paper   # ventana jugable
+.venv/bin/python scripts/demo.py        # ventana jugable; parámetros en configs/sandbox.yaml (R recarga)
 SDL_VIDEODRIVER=dummy .venv/bin/python -m pytest -q                                     # tests
 ```
 
