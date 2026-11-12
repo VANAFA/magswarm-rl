@@ -1,0 +1,39 @@
+# Parámetros para probar el entorno a mano con scripts/demo.py, antes de entrenar.
+# Editá este archivo y apretá R en la ventana: se recarga sin cerrarla (si hay un error, sale en la
+# terminal y la ventana sigue con lo anterior). Las claves son nombres del código; no las traduzcas.
+# Unidades: largo en h (profundidad de los imanes bajo la mesa); |B| = 2 justo encima de un imán vertical.
+
+scene:
+  task: gather              # gather | reach (sólo cambia el objetivo, que está oculto si show_goal es false)
+  n_particles: 20
+  particle_sizes: [1.0]     # se sortea un tamaño por partícula de esta lista; ej. [1.0, 1.5] para mezclar
+  show_goal: false          # el círculo/mira del objetivo; también se prende y apaga con la tecla O
+  style: dark               # dark (mapa de campo) | paper (como los videos del paper)
+  seed: 0                   # misma semilla = misma posición inicial (N en la ventana sortea otra)
+  source_dir: [[0, 0, 1], [0, 0, 1]]   # dirección inicial del momento de cada imán (x, y, z); z+ = norte arriba
+  source_u: [1.0, 1.0]      # intensidad inicial de cada imán, 0 a 1
+
+physics:
+  # --- mesa e imanes ---
+  table_size: 6.0           # lado de la mesa
+  source_positions: null    # null = centrados a 2 h de distancia; o una lista, ej. [[2, 3], [4, 3]]
+  omega_max: 100.0          # velocidad de giro de un imán con la acción al máximo (rad / unidad de tiempo)
+  source_du_max: 0.25       # cuánto puede cambiar la intensidad u por paso
+
+  # --- partículas ---
+  particle_kind: permanent  # permanent (robots imantados, como el paper) | soft (hierro blando)
+  particle_radius: 0.05     # radio de una partícula de tamaño 1
+  m_perm: 1.5               # momento magnético de un robot de tamaño 1 (más = sigue al campo hasta más rápido)
+  magnetization_angle: 0.0  # ángulo entre el momento y el eje largo del robot: 0, 45 o 90 (sólo cambia el dibujo)
+  roll_efficiency: 0.8      # 1 = rueda sin resbalar; 0 = no rueda (sólo arrastre)
+  b_sat: 2.5                # sólo soft: |B| a partir del cual se satura el momento inducido
+
+  # --- interacciones ---
+  dd_contact_ratio: 2.0     # fuerza entre dos partículas que se tocan (0 = no forman cadenas)
+  contact_stiffness: 400.0  # rigidez del contacto; si la subís, subí substeps
+  static_friction: 0.0      # fuerza mínima para que una partícula se mueva (0 = sin fricción estática)
+
+  # --- integración ---
+  control_dt: 0.05          # duración de un paso de control
+  substeps: 25              # sub-pasos por paso (menos = más rápido pero menos estable)
+  max_turn: 0.5             # giro máximo de un robot por sub-paso (rad)

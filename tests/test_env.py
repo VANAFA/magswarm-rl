@@ -124,3 +124,19 @@ def test_magnets_stay_put():
     for _ in range(20):
         env.step(env.action_space.sample())
     assert np.array_equal(env.state.source_pos, pos0)
+
+
+def test_sandbox_yaml_builds_the_env():
+    """configs/sandbox.yaml (the hand-testing knobs) stays in sync with PhysicsParams."""
+    from pathlib import Path
+
+    import yaml
+
+    cfg = yaml.safe_load((Path(__file__).parent.parent / "configs" / "sandbox.yaml").read_text())
+    scene = cfg["scene"]
+    phys = PhysicsParams(**cfg["physics"])
+    assert phys == PhysicsParams(), "sandbox.yaml defaults drifted from PhysicsParams"
+    env = make_env(scene["task"], physics=phys, n_particles=scene["n_particles"])
+    env.reset(seed=scene["seed"], options={"particle_size": np.ones(scene["n_particles"]),
+                                           "source_dir": scene["source_dir"], "source_u": scene["source_u"]})
+    env.step(env.action_space.sample())

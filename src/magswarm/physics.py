@@ -159,7 +159,14 @@ def dipole_field_and_jacobian(points: Array, source_pos: Array, source_m: Array)
 
 
 def dipole_field(points: Array, source_pos: Array, source_m: Array) -> Array:
-    return dipole_field_and_jacobian(points, source_pos, source_m)[0]
+    """Field only (M, 3); about 3x cheaper than with the Jacobian, which matters for field-line tracing."""
+    m = np.asarray(source_m, dtype=np.float64)[None]
+    r = np.empty((len(points), m.shape[1], 3))
+    r[..., :2] = np.asarray(points, dtype=np.float64)[:, None, :] - np.asarray(source_pos, dtype=np.float64)[None]
+    r[..., 2] = 1.0
+    r2 = np.sum(r * r, axis=-1)
+    inv5 = r2 ** -2.5
+    return (3.0 * (np.sum(r * m, axis=-1) * inv5)[..., None] * r - m * (inv5 * r2)[..., None]).sum(axis=1)
 
 
 def grad_b_squared(points: Array, source_pos: Array, source_m: Array) -> Tuple[Array, Array]:
