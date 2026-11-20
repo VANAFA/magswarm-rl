@@ -6,15 +6,18 @@ env = make_env("gather" | "reach", n_particles=10, obs_mode="swarm" | "vector", 
 ```
 
 Física y unidades (mm, mg, s, mT): las de Yang et al. 2024 y su material suplementario. Ver
-`stages/03_entorno/output/reporte_entorno.md`.
+`stages/03_entorno/output/reporte_entorno.md`. `scripts/paper_check.py` mide contra el paper cada número que
+una mesa plana puede reproducir; correlo después de tocar `PhysicsParams`.
 
 - `action_space`: `Box(-1, 1, shape=(4,))`. Son consignas del actuador del paper: una barra con dos imanes
   de polaridad opuesta que gira en sentido horario sobre un eje vertical, montada en un stage x/y/z.
   - a₀: frecuencia del motor (−1 = parado, +1 = 15 Hz).
   - a₁, a₂: velocidad del stage en x e y (× 20 mm/s).
-  - a₃: acercamiento en z (× 5 mm/s; positivo = más cerca = campo más fuerte).
+  - a₃: acercamiento en z (× 30 mm/s; positivo = más cerca = campo más fuerte), entre 11 y 42 mm.
 
   El motor y el stage llegan a la consigna dentro de sus límites de aceleración (`PhysicsParams`).
+  En el paper el conjunto se mueve a mano, sin realimentación ("directions were manipulated through movements
+  of rotating permanent magnets", Methods): los límites del stage en x/y son supuestos.
 - `observation_space`: `Dict(observation, achieved_goal, desired_goal)`, el formato que pide HER en SB3.
   - `"swarm"` (por defecto): actuador (9 valores) + mapa de `grid × grid` con la fracción del enjambre y la
     velocidad media por celda. No depende de N.

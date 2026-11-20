@@ -73,14 +73,14 @@ def test_her_compute_reward_matches_step_reward(task):
 
 def test_reset_options_are_clipped_to_the_hardware():
     env = make_env("reach")
-    obs, _ = env.reset(seed=0, options={"goal": [30.0, 40.0], "physics": {"friction": 0.4},
+    obs, _ = env.reset(seed=0, options={"goal": [30.0, 40.0], "physics": {"friction": 0.5},
                                         "particle_pos": [[80.0, 80.0]], "rig_xy": [20.0, 999.0], "rig_gap": 5.0,
                                         "rig_freq": 99.0})
     assert np.allclose(obs["desired_goal"], [30.0, 40.0])
-    assert env.physics.friction == 0.4 and env.base_physics.friction != 0.4
+    assert env.physics.friction == 0.5 and env.base_physics.friction != 0.5
     assert np.allclose(env.world.pos[0], [80.0, 80.0], atol=0.05)
     rig = env.world.rig
-    assert np.allclose(rig.xy, [20.0, 120.0]) and rig.gap == 13.0 and rig.freq == 15.0
+    assert np.allclose(rig.xy, [20.0, 120.0]) and rig.gap == env.physics.gap_range[0] and rig.freq == 15.0
 
 
 def test_success_terminates_reach():

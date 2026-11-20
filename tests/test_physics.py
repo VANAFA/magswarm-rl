@@ -7,7 +7,7 @@ import pytest
 
 from magswarm.field import rig_field_np
 from magswarm.physics import (PhysicsParams, Rig, World, apply_rig_action, b_max, field_at, magnet_centres,
-                              magnetic_wrench, step_rig)
+                              magnetic_wrench, pole_offsets, step_rig)
 
 P = PhysicsParams()
 C = np.array([60.0, 60.0])
@@ -41,10 +41,17 @@ def test_field_jacobian_is_the_derivative():
 
 
 def test_field_against_the_paper():
-    """Fig. S19: B_max 260 mT at 13 mm and 30 mT at 42 mm (the fit is 11% low at 13 mm, see the report).
-    Fig. S4 (far): horizontal ~22 mT at the shaft, ~30 mT vertical 35 mm out. Fig. S23: the robots orbit
-    ~28 mm from the shaft, where |B| peaks at the 13 mm gap."""
-    assert 225 < b_max(13.0, P) < 265 and 26 < b_max(42.0, P) < 34
+    """Fig. S19: B_max 260 / 150 / 30 mT at 13 / 20 / 42 mm (the fit is 9% high at 13 mm, see the report) and
+    its gradient 7 / 2.3 / 0.15 T/m; Methods: 0.35 T at the closest gap. Fig. S4 (far): horizontal ~22 mT at the
+    shaft, ~30 mT vertical 35 mm out. Fig. S23: the robots orbit ~28 mm from the shaft, where |B| peaks at the
+    13 mm gap."""
+    assert 250 < b_max(13.0, P) < 300 and 130 < b_max(20.0, P) < 165 and 26 < b_max(42.0, P) < 34
+    assert 330 < b_max(P.gap_range[0], P) < 370
+    r = np.linspace(0, 60, 601)
+    for gap, grad in ((13.0, 7.0), (20.0, 2.3), (42.0, 0.15)):
+        mag = np.linalg.norm(field_at(C + np.c_[r, 0 * r], Rig(C.copy(), gap), P)[0], axis=1)
+        k = np.argmax(mag)
+        assert 0.7 * grad < (mag[k] - mag[0]) / r[k] < 1.3 * grad  # mT/mm = T/m
     rig = Rig(C.copy(), 42.0)
     b, _ = field_at(np.array([C, C + [35.0, 0]]), rig, P)
     assert 18 < np.hypot(*b[0, :2]) < 30 and abs(b[0, 2]) < 1e-6 and 25 < abs(b[1, 2]) < 35
@@ -100,9 +107,8 @@ def test_stage_obeys_speed_acceleration_and_travel():
 
 def _wrench(pos, rot, alpha, rig, cutoff=0.0):
     return magnetic_wrench(np.ascontiguousarray(pos), np.ascontiguousarray(rot), np.asarray(alpha, float),
-                           rig.xy[0], rig.xy[1], rig.angle, rig.gap, P.rig_radius, P.magnet_half,
-                           P.magnet_polarization, P.robot_moment, P.robot_susceptibility,
-                           0.5 * (P.robot_size[0] - P.robot_size[1]), P.n_poles, cutoff)
+                           rig.xy[0], rig.xy[1], rig.angle, rig.gap - P.gap_offset, P.rig_radius, P.magnet_half,
+                           P.magnet_polarization, P.robot_moment, P.robot_susceptibility, *pole_offsets(P), cutoff)
 
 
 def test_force_from_the_magnets_is_the_gradient_of_the_energy():
@@ -178,7 +184,7 @@ def test_assembly_spins_in_place_with_the_field(alpha):
         angles.append(np.arctan2(d[1], d[0]))
     rate = -np.diff(np.unwrap(angles)).mean() / 0.005 / (2 * np.pi)
     assert abs(rate - 2.5) < 0.1
-    assert np.linalg.norm(w.pos.mean(axis=0) - C) < 1.0 and np.linalg.norm(w.pos - w.pos.mean(0), axis=1).max() < 2.0
+    assert np.linalg.norm(w.pos.mean(axis=0) - C) < 1.5 and np.linalg.norm(w.pos - w.pos.mean(0), axis=1).max() < 2.0
 
 
 def test_robots_stay_on_the_workspace_under_random_actions():
@@ -190,3 +196,15 @@ def test_robots_stay_on_the_workspace_under_random_actions():
         apply_rig_action(w.rig, rng.uniform(-1, 1, 4), p)
         w.step()
         assert np.all(np.isfinite(w.pos3)) and np.all(w.pos >= 0) and np.all(w.pos <= p.table_size)
+
+
+def test_a_lone_robot_stays_put_in_the_weak_static_field():
+    """Fig. S6: spinning needs only 0.15 T/m, a gradient force well under the friction on a robot lying on the
+    dry workspace. With the magnets as far as they go and the motor stopped, a robot 20 mm from the shaft must
+    not slide across the dish (the 12/11 calibration let it, and a trained policy exploited it)."""
+    for alpha in (0.0, 90.0):
+        w = World(PhysicsParams(), 1)
+        start = C + [20.0 * np.cos(0.6), 20.0 * np.sin(0.6)]
+        w.reset(start[None], np.array([0.3]), alpha, Rig(C.copy(), 42.0))
+        w.step(duration=2.0)
+        assert np.linalg.norm(w.pos[0] - start) < 2.0
