@@ -1,0 +1,40 @@
+# Prueba de entrenamiento: SAC en N2 (gather), 10 robots imantados, sin HER (en gather está roto:
+# ver shared/canal_claudes.md 2026-11-05 19:17). Hiperparámetros de stages/05_entrenamiento/references/algoritmos.md.
+# Física del paper (2026-11-12): actuador de la Fig. S20 con límites reales, robots de tamaño, masa y
+# momento reales en MuJoCo, fricción calibrada con la Fig. S23. Las corridas runs/sac_gather_n10 y
+# runs/sac_gather_rig_n10 usaron físicas anteriores.
+#   .venv/bin/python scripts/train.py configs/sac_gather_n10.yaml
+#   .venv/bin/python scripts/watch.py runs/sac_gather_paper_n10            # 10 robots, como en el entrenamiento
+#   .venv/bin/python scripts/watch.py runs/sac_gather_paper_n10 --n 200    # 200, como las tareas del paper (lento)
+name: sac_gather_paper_n10
+task: gather
+algo: sac                   # sac | td3 | ppo | tqc
+seed: 0
+total_timesteps: 3_000_000  # se puede cortar antes con Ctrl+C: el mejor modelo ya queda guardado
+n_envs: 5                   # entornos en paralelo: cada proceso ocupa ~430 MB (carga torch) y la máquina tiene 15 GB
+torch_threads: 4
+
+env:                        # argumentos de make_env
+  n_particles: 10           # entrenar chico (el paper usa 7-14 en los ensambles); evaluar con 200
+  max_steps: 300            # 15 s
+  obs_mode: swarm           # observación que no depende de N: la misma política corre con 200 robots
+  magnetization_angle: 90   # robots FF, los del arrastre orbital del paper
+
+physics: {}                 # vacío = PhysicsParams por defecto (mismas claves que configs/sandbox.yaml)
+
+algo_kwargs:
+  learning_rate: 3.0e-4
+  buffer_size: 1_000_000
+  batch_size: 256
+  tau: 0.005
+  gamma: 0.98
+  learning_starts: 10_000
+  train_freq: 1             # una actualización por paso del vector de entornos...
+  gradient_steps: 4         # ...con 4 pasos de gradiente (8 transiciones nuevas por paso)
+  policy_kwargs:
+    net_arch: [256, 256]
+
+eval:
+  freq: 25_000              # pasos de entorno (sumando todos los envs) entre evaluaciones
+  n_episodes: 10
+  n_envs: 2

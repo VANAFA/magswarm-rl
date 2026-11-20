@@ -1,39 +1,53 @@
 # Parámetros para probar el entorno a mano con scripts/demo.py, antes de entrenar.
 # Editá este archivo y apretá R en la ventana: se recarga sin cerrarla (si hay un error, sale en la
 # terminal y la ventana sigue con lo anterior). Las claves son nombres del código; no las traduzcas.
-# Unidades: largo en h (profundidad de los imanes bajo la mesa); |B| = 2 justo encima de un imán vertical.
+# Unidades: mm, mg, s, mT. Todo sale de Yang et al. 2024 (Device) y su material suplementario, salvo lo
+# marcado "supuesto" (el paper no lo informa) o "calibrado" (ajustado a un comportamiento del paper).
 
 scene:
   task: gather              # gather | reach (sólo cambia el objetivo, que está oculto si show_goal es false)
-  n_particles: 20
-  particle_sizes: [1.0]     # se sortea un tamaño por partícula de esta lista; ej. [1.0, 1.5] para mezclar
+  n_particles: 14           # el paper usa 7-14 para los ensambles y 200-250 para las tareas de enjambre
+  magnetization_angle: 90   # 0 HT (cabeza-cola), 45 SC (escalonado), 90 FF (cara a cara)
   show_goal: false          # el círculo/mira del objetivo; también se prende y apaga con la tecla O
   style: dark               # dark (mapa de campo) | paper (como los videos del paper)
   seed: 0                   # misma semilla = misma posición inicial (N en la ventana sortea otra)
-  source_dir: [[0, 0, 1], [0, 0, 1]]   # dirección inicial del momento de cada imán (x, y, z); z+ = norte arriba
-  source_u: [1.0, 1.0]      # intensidad inicial de cada imán, 0 a 1
+  rig_gap: 42.0             # distancia inicial imanes-mesa, mm (13 a 42)
+  rig_freq: 0.0             # frecuencia inicial del motor, Hz (horario, 0 a 15)
 
 physics:
-  # --- mesa e imanes ---
-  table_size: 6.0           # lado de la mesa
-  source_positions: null    # null = centrados a 2 h de distancia; o una lista, ej. [[2, 3], [4, 3]]
-  omega_max: 100.0          # velocidad de giro de un imán con la acción al máximo (rad / unidad de tiempo)
-  source_du_max: 0.25       # cuánto puede cambiar la intensidad u por paso
+  # --- mesa ---
+  table_size: 120.0         # lado del área de trabajo, mm (supuesto)
+  wall_height: 2.0          # borde, mm (supuesto)
 
-  # --- partículas ---
-  particle_kind: permanent  # permanent (robots imantados, como el paper) | soft (hierro blando)
-  particle_radius: 0.05     # radio de una partícula de tamaño 1
-  m_perm: 1.5               # momento magnético de un robot de tamaño 1 (más = sigue al campo hasta más rápido)
-  magnetization_angle: 0.0  # ángulo entre el momento y el eje largo del robot: 0, 45 o 90 (sólo cambia el dibujo)
-  roll_efficiency: 0.8      # 1 = rueda sin resbalar; 0 = no rueda (sólo arrastre)
-  b_sat: 2.5                # sólo soft: |B| a partir del cual se satura el momento inducido
+  # --- actuador: geometría y campo (ajustados a las Fig. S4, S19 y S23) ---
+  rig_radius: 29.6          # eje a cada bloque, mm
+  magnet_size: [29.9, 27.1, 32.9]   # bloque: a lo largo de la barra, a lo ancho, alto (mm)
+  magnet_polarization: 1450.0       # mT (techo del NdFeB)
+  gap_range: [13.0, 42.0]   # distancia imanes-mesa, mm (Fig. S19)
 
-  # --- interacciones ---
-  dd_contact_ratio: 2.0     # fuerza entre dos partículas que se tocan (0 = no forman cadenas)
-  contact_stiffness: 400.0  # rigidez del contacto; si la subís, subí substeps
-  static_friction: 0.0      # fuerza mínima para que una partícula se mueva (0 = sin fricción estática)
+  # --- actuador: límites de movimiento ---
+  freq_max: 15.0            # Hz, sólo horario (paper)
+  motor_accel: 15.0         # Hz/s: 0 -> 15 Hz en 1 s (supuesto)
+  stage_speed_xy: 20.0      # mm/s por eje (supuesto; el paper mueve una balsa a 17.8 mm/s)
+  stage_accel_xy: 200.0     # mm/s² (supuesto)
+  stage_speed_z: 5.0        # mm/s (supuesto)
+  stage_accel_z: 50.0       # mm/s² (supuesto)
+
+  # --- robots (Methods y Fig. S1) ---
+  robot_size: [0.6, 0.3, 0.3]       # mm
+  robot_mass: 0.1           # mg
+  robot_moment: 1000.0      # momento remanente, nA·m² (~10 emu/g)
+  robot_susceptibility: 5.0 # momento inducido por mT de campo, nA·m²/mT (~5 emu/g por kOe)
+  magnetization_angle: 0.0  # por defecto si la escena no lo fija
+  n_poles: 3                # dipolos por robot para la interacción entre robots
+  interaction_cutoff: 3.0   # mm
+
+  # --- contacto ---
+  friction: 0.25            # calibrado con la Fig. S23 (radio de la órbita y corte a ~7-8 Hz)
+  rotational_damping: 100.0 # nN·mm·s, disipación de la rotación de los robots (calibrado)
+  gravity: 9810.0           # mm/s²
 
   # --- integración ---
-  control_dt: 0.05          # duración de un paso de control
-  substeps: 25              # sub-pasos por paso (menos = más rápido pero menos estable)
-  max_turn: 0.5             # giro máximo de un robot por sub-paso (rad)
+  control_dt: 0.05          # s por paso de control; poné el período real de actualización del controlador
+  sim_dt: 0.0001            # paso de MuJoCo, s
+  field_every: 5            # pasos de MuJoCo entre actualizaciones de las fuerzas magnéticas

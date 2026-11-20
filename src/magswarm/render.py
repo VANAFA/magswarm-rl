@@ -1,4 +1,4 @@
-"""Game-style pygame renderer: field map, field lines, N/S coloured sources, particles with their induced
+"""Game-style pygame renderer: field map, field lines, the actuator (N/S blocks on the bar), robots with their
 moments and chain links, goal and a HUD.
 
 Pattern (offscreen ``Surface`` -> window in ``human`` mode / numpy array in ``rgb_array`` mode) follows
@@ -16,13 +16,7 @@ from typing import Any, Dict, Optional, Tuple
 
 import numpy as np
 
-from magswarm.physics import (
-    PhysicsParams,
-    SimState,
-    dipole_field,
-    field_on_grid,
-    particle_moments,
-)
+from magswarm.physics import PhysicsParams, World, b_max, field_at, field_on_grid, magnet_centres
 from magswarm.tasks import GoalGeometry
 
 # Palette ----------------------------------------------------------------------------------------
@@ -36,14 +30,26 @@ THEMES = {
                  PARTICLE=(205, 210, 220), PARTICLE_DARK=(95, 100, 115), PARTICLE_BIG=(240, 200, 110),
                  MOMENT=(255, 236, 150), CHAIN=(255, 255, 255), GOAL=(90, 230, 140), GOAL_DIM=(40, 110, 70),
                  TEXT=(225, 228, 235), TEXT_DIM=(140, 146, 160), FIELD_LINE=(190, 200, 230),
-                 PANEL=(22, 25, 33), HIGHLIGHT=(255, 255, 255)),
+                 PANEL=(22, 25, 33), HIGHLIGHT=(255, 255, 255),
+                 ROBOT_HT=(205, 210, 220), ROBOT_SC=(120, 215, 190), ROBOT_FF=(240, 185, 105)),
     # look of the footage in Yang et al. 2024: light stage, dark robots, red annotations
     "paper": dict(BG=(232, 232, 228), TABLE=(248, 248, 245), GRID=(228, 228, 224), WALL=(120, 120, 120),
                   PARTICLE=(40, 40, 44), PARTICLE_DARK=(10, 10, 12), PARTICLE_BIG=(80, 66, 52),
                   MOMENT=(215, 30, 30), CHAIN=(215, 30, 30), GOAL=(215, 30, 30), GOAL_DIM=(240, 160, 160),
                   TEXT=(30, 30, 30), TEXT_DIM=(105, 105, 105), FIELD_LINE=(150, 150, 165),
-                  PANEL=(240, 240, 237), HIGHLIGHT=(120, 120, 126)),
+                  PANEL=(240, 240, 237), HIGHLIGHT=(120, 120, 126),
+                  ROBOT_HT=(40, 40, 44), ROBOT_SC=(30, 95, 105), ROBOT_FF=(125, 75, 25)),
 }
+
+
+ROBOT_TYPES = ((0, "ROBOT_HT", "HT 0°"), (45, "ROBOT_SC", "SC 45°"), (90, "ROBOT_FF", "FF 90°"))
+
+
+def robot_type(alpha_rad: float) -> int:
+    """Index in ROBOT_TYPES of the paper type nearest to a magnetization angle."""
+    deg = abs(np.degrees(alpha_rad)) % 180
+    deg = min(deg, 180 - deg)
+    return int(np.argmin([abs(deg - t[0]) for t in ROBOT_TYPES]))
 
 
 def _lerp(c0, c1, t):
@@ -58,7 +64,7 @@ def _polarity_color(u: float):
 
 
 class Renderer:
-    """Draws a :class:`SimState`. One instance per environment."""
+    """Draws a :class:`World`. One instance per environment."""
 
     def __init__(
         self,
@@ -99,7 +105,7 @@ class Renderer:
         self.fps = fps
         self.width = margin * 2 + table_px + (panel_px if show_hud else 0)
         self.height = margin * 2 + table_px
-        self.ppu = table_px / params.table_size  # pixels per unit length (h)
+        self.ppu = table_px / params.table_size  # pixels per mm
         self.frame = 0
         self.trails: list = []
 
@@ -133,7 +139,7 @@ class Renderer:
 
     def draw(
         self,
-        state: SimState,
+        state: World,
         goal: Optional[GoalGeometry],
         params: PhysicsParams,
         info: Optional[Dict[str, Any]] = None,
@@ -187,20 +193,20 @@ class Renderer:
 
     def _draw_grid(self, L: float):
         pg, s = self.pg, self.surface
-        step = 1.0  # one source depth
+        step = 20.0  # mm
         n = int(L / step)
         for i in range(1, n):
             x0, y0 = self.to_px((i * step, i * step), L)
             pg.draw.line(s, self.c["GRID"], (x0, self.margin), (x0, self.margin + self.table_px), 1)
             pg.draw.line(s, self.c["GRID"], (self.margin, y0), (self.margin + self.table_px, y0), 1)
 
-    def _draw_field_map(self, state: SimState, params: PhysicsParams, rect):
+    def _draw_field_map(self, state: World, params: PhysicsParams, rect):
         """Tint the table by |B|; hue from B_z (red: north/up, blue: south/up, white: in-plane)."""
         pg = self.pg
         R = self.field_resolution
-        _, b = field_on_grid(state, params, R)  # (R, R, 3), row = y increasing
+        _, b = field_on_grid(state.rig, params, R)  # (R, R, 3), row = y increasing
         norm = np.linalg.norm(b, axis=-1)
-        v = np.sqrt(np.clip(norm / 1.2, 0.0, 1.0))  # brightness, saturates near the sources
+        v = np.sqrt(np.clip(norm / 150.0, 0.0, 1.0))  # brightness (mT), saturates above 150 mT
         bz_frac = np.clip(b[..., 2] / np.maximum(norm, 1e-9), -1.0, 1.0)
         up = np.clip(bz_frac, 0, 1)[..., None]
         down = np.clip(-bz_frac, 0, 1)[..., None]
@@ -213,55 +219,44 @@ class Renderer:
         surf = pg.transform.smoothscale(surf, (rect.width, rect.height))
         self.surface.blit(surf, rect.topleft)
 
-    def _trace_field_lines(self, state: SimState, params: PhysicsParams, seeds_per_source: int = 14,
-                           step: float = 0.08, max_steps: int = 100):
-        """Integrate the in-plane field direction forward and backward from seeds around each source."""
-        L = params.table_size
-        seeds, signs = [], []
-        for k in range(state.source_pos.shape[0]):
-            if abs(state.source_u[k]) < 0.02:
-                continue
-            ang = np.linspace(0, 2 * np.pi, seeds_per_source, endpoint=False) + 0.1 * k
-            r0 = 0.28
-            seeds.append(state.source_pos[k] + r0 * np.stack([np.cos(ang), np.sin(ang)], -1))
-            signs.append(np.ones(seeds_per_source))
-        if not seeds:
-            return []
-        seeds = np.concatenate(seeds)
-        signs = np.concatenate(signs)
+    def _trace_field_lines(self, state: World, params: PhysicsParams, seeds_per_source: int = 14,
+                           step: float = 1.6, max_steps: int = 110):
+        """Integrate the in-plane field direction forward and backward from seeds around each magnet."""
+        L, rig = params.table_size, state.rig
+        centres = magnet_centres(rig, params)
+        r0, stop = 0.6 * params.magnet_size[0], 0.3 * params.magnet_size[0]
+        ang = np.linspace(0, 2 * np.pi, seeds_per_source, endpoint=False)
+        seeds = np.concatenate([c + r0 * np.stack([np.cos(ang + 0.1 * k), np.sin(ang + 0.1 * k)], -1)
+                                for k, c in enumerate(centres)])
         lines = []
         for direction in (+1.0, -1.0):
             p = seeds.copy()
             alive = np.ones(len(p), dtype=bool)
             path = [p.copy()]
             for _ in range(max_steps):
-                b = dipole_field(p, state.source_pos, state.source_m)[:, :2]
+                b = field_at(p, rig, params)[0][:, :2]
                 nb = np.linalg.norm(b, axis=-1)
-                alive &= nb > 1e-4
+                alive &= nb > 1e-3
                 d = b / np.maximum(nb, 1e-12)[:, None]
-                # midpoint step along (+1) or against (-1) the field
-                mid = p + 0.5 * step * direction * d
-                bm = dipole_field(mid, state.source_pos, state.source_m)[:, :2]
+                mid = p + 0.5 * step * direction * d  # midpoint step along (+1) or against (-1) the field
+                bm = field_at(mid, rig, params)[0][:, :2]
                 bm = bm / np.maximum(np.linalg.norm(bm, axis=-1), 1e-12)[:, None]
                 p = np.where(alive[:, None], p + step * direction * bm, p)
                 alive &= (p[:, 0] > 0) & (p[:, 0] < L) & (p[:, 1] > 0) & (p[:, 1] < L)
-                # stop when a line falls back into a source
-                for k in range(state.source_pos.shape[0]):
-                    if abs(state.source_u[k]) > 0.02:
-                        alive &= np.linalg.norm(p - state.source_pos[k], axis=-1) > 0.22
+                for c in centres:  # stop when a line falls back onto a magnet
+                    alive &= np.linalg.norm(p - c, axis=-1) > stop
                 path.append(p.copy())
                 if not alive.any():
                     break
             path = np.stack(path, axis=1)  # (n_lines, T, 2)
             for i in range(len(seeds)):
                 pts = path[i]
-                # trim the stalled tail (repeated points after the line died)
                 diffs = np.linalg.norm(np.diff(pts, axis=0), axis=-1)
                 keep = int(np.argmax(diffs < 1e-9)) + 1 if np.any(diffs < 1e-9) else len(pts)
-                lines.append((pts[:keep], direction * signs[i]))
+                lines.append((pts[:keep], direction))
         return lines
 
-    def _draw_field_lines(self, state: SimState, params: PhysicsParams):
+    def _draw_field_lines(self, state: World, params: PhysicsParams):
         pg, s, L = self.pg, self.surface, params.table_size
         overlay = pg.Surface((self.width, self.height), pg.SRCALPHA)
         for pts, sign in self._trace_field_lines(state, params):
@@ -285,19 +280,19 @@ class Renderer:
         right = (tail[0] + uy * size * 0.6, tail[1] - ux * size * 0.6)
         self.pg.draw.polygon(surf, color, [tip, left, right])
 
-    def _draw_arrows(self, state: SimState, params: PhysicsParams, n: int = 20):
+    def _draw_arrows(self, state: World, params: PhysicsParams, n: int = 20):
         """Coarse quiver of the in-plane field."""
         pg, s, L = self.pg, self.surface, params.table_size
         overlay = pg.Surface((self.width, self.height), pg.SRCALPHA)
-        xy, b = field_on_grid(state, params, n)
+        xy, b = field_on_grid(state.rig, params, n)
         bxy = b[..., :2].reshape(-1, 2)
         pts = xy.reshape(-1, 2)
         mag = np.linalg.norm(bxy, axis=-1)
         scale = 0.5 * L / n
         for p, v, m in zip(pts, bxy, mag):
-            if m < 1e-3:
+            if m < 0.5:  # mT
                 continue
-            d = v / m * scale * min(1.0, 0.3 + m)
+            d = v / m * scale * min(1.0, 0.3 + m / 50.0)
             a, c = self.to_px_f(p - 0.5 * d, L), self.to_px_f(p + 0.5 * d, L)
             pg.draw.line(overlay, (*self.c["FIELD_LINE"], 150), a, c, 1)
             self._arrow_head(overlay, c, (2 * c[0] - a[0], 2 * c[1] - a[1]), (*self.c["FIELD_LINE"], 150), 4)
@@ -338,107 +333,81 @@ class Renderer:
         pts = [centre + sa * half_len * along + sb * half_wid * across for sa, sb in ((1, 1), (1, -1), (-1, -1), (-1, 1))]
         return [self.to_px_f(p, L) for p in pts]
 
-    def _draw_sources(self, state: SimState, params: PhysicsParams):
-        """Each magnet is a fixed rotor seen from above: its moment as a bar magnet (N red, S blue), the
-        vertical part as a disc, the shaft's horizontal part as a dashed axis and its vertical spin as an arc."""
+    def _draw_sources(self, state: World, params: PhysicsParams):
+        """The actuator seen from above, under the workspace: the two blocks at their real footprint (N red,
+        S blue) on the bar, the shaft with an arc for the motor (length ~ frequency, clockwise) and its set
+        point, and the stage velocity as an arrow. The blocks look fainter the farther they are."""
         pg, s, L = self.pg, self.surface, params.table_size
+        rig = state.rig
         overlay = pg.Surface((self.width, self.height), pg.SRCALPHA)
-        R = 0.34
-        for k in range(state.source_pos.shape[0]):
-            u, d, w = float(state.source_u[k]), state.source_dir[k], state.source_omega[k]
-            p = state.source_pos[k]
-            c = self.to_px(p, L)
-            alpha = int(70 + 185 * u)
-            pg.draw.circle(overlay, (*self.c["PANEL"], 150), c, int(R * self.ppu))
-            pg.draw.circle(overlay, (*self.c["WALL"], 220), c, int(R * self.ppu), 2)
-            for ang in np.arange(4) * np.pi / 2:  # mount marks: the magnet is bolted in place
-                e = p + R * np.array([np.cos(ang), np.sin(ang)])
-                pg.draw.line(overlay, (*self.c["WALL"], 220), self.to_px_f(p + 0.8 * (e - p), L), self.to_px_f(e, L), 2)
-            dxy = d[:2]
-            hl = 0.8 * R * np.linalg.norm(dxy)
-            if hl > 0.02:
-                along = dxy / np.linalg.norm(dxy)
-                across = np.array([-along[1], along[0]])
-                pg.draw.polygon(overlay, (*NORTH, alpha), self._poly(p + 0.5 * hl * along, along, across, 0.5 * hl, 0.11, L))
-                pg.draw.polygon(overlay, (*SOUTH, alpha), self._poly(p - 0.5 * hl * along, along, across, 0.5 * hl, 0.11, L))
-            if abs(d[2]) > 0.05:
-                pg.draw.circle(overlay, (*(NORTH if d[2] > 0 else SOUTH), alpha), c, int(0.16 * self.ppu * abs(d[2])) + 2)
-                if abs(d[2]) > 0.6:
-                    txt = self.font.render("N" if d[2] > 0 else "S", True, (255, 255, 255))
-                    overlay.blit(txt, txt.get_rect(center=c))
-            rate = np.linalg.norm(w) / params.omega_max
-            if rate > 0.02:
-                spin_col = (*self.c["TEXT"], 230)
-                wxy = w[:2] / params.omega_max
-                if np.linalg.norm(wxy) > 0.05:  # shaft's horizontal part (right-hand rule)
-                    a = wxy / np.linalg.norm(wxy) * (R + 0.12 + 0.3 * np.linalg.norm(wxy))
-                    p0, p1 = self.to_px_f(p - a, L), self.to_px_f(p + a, L)
-                    for t in np.linspace(0, 1, 9)[:-1:2]:
-                        q0 = (p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t)
-                        q1 = (p0[0] + (p1[0] - p0[0]) * (t + 0.125), p0[1] + (p1[1] - p0[1]) * (t + 0.125))
-                        pg.draw.line(overlay, spin_col, q0, q1, 2)
-                    self._arrow_head(overlay, p1, (2 * p1[0] - p0[0], 2 * p1[1] - p0[1]), spin_col, 7)
-                if abs(w[2]) / params.omega_max > 0.05:  # vertical spin: arc around the rim
-                    span = np.sign(w[2]) * (0.4 + 4.5 * abs(w[2]) / params.omega_max)
-                    angs = np.linspace(0.3, 0.3 + span, 24)
-                    arc = [self.to_px_f(p + (R + 0.07) * np.array([np.cos(t), np.sin(t)]), L) for t in angs]
-                    pg.draw.lines(overlay, spin_col, False, arc, 2)
-                    self._arrow_head(overlay, arc[-1], (2 * arc[-1][0] - arc[-2][0], 2 * arc[-1][1] - arc[-2][1]), spin_col, 7)
-            tag = self.font_small.render(f"{k + 1}", True, self.c["TEXT_DIM"])
-            overlay.blit(tag, (c[0] + int(R * self.ppu) + 3, c[1] - int(R * self.ppu) - 6))
+        strength = b_max(rig.gap, params) / b_max(params.gap_range[0], params)
+        alpha = int(40 + 90 * strength ** 0.5)
+        centres = magnet_centres(rig, params)
+        e = np.array([np.cos(rig.angle), np.sin(rig.angle)])
+        n = np.array([-e[1], e[0]])
+        pg.draw.line(overlay, (*self.c["WALL"], 120), self.to_px_f(centres[0], L), self.to_px_f(centres[1], L), 6)
+        a, b = 0.5 * params.magnet_size[0], 0.5 * params.magnet_size[1]
+        for k, c in enumerate(centres):
+            col = NORTH if k == 0 else SOUTH
+            poly = self._poly(c, e, n, a, b, L)
+            pg.draw.polygon(overlay, (*col, alpha), poly)
+            pg.draw.polygon(overlay, (*col, 200), poly, 2)
+            txt = self.font.render("N" if k == 0 else "S", True, (*col, 230))
+            overlay.blit(txt, txt.get_rect(center=self.to_px(c, L)))
+        spin_col = (*self.c["TEXT"], 230)
+        pg.draw.circle(overlay, spin_col, self.to_px(rig.xy, L), 5)
+        rate = rig.freq / params.freq_max
+        if rate > 0.01:  # clockwise arc around the shaft
+            angs = rig.angle - np.linspace(0.0, 0.3 + 5.0 * rate, 28)
+            arc = [self.to_px_f(rig.xy + 9.0 * np.array([np.cos(t), np.sin(t)]), L) for t in angs]
+            pg.draw.lines(overlay, spin_col, False, arc, 3)
+            self._arrow_head(overlay, arc[-1], (2 * arc[-1][0] - arc[-2][0], 2 * arc[-1][1] - arc[-2][1]), spin_col, 8)
+        target = rig.cmd[0] / params.freq_max
+        if abs(target - rate) > 0.01:  # set point the motor is ramping to
+            t = rig.angle - (0.3 + 5.0 * target)
+            q = self.to_px_f(rig.xy + 9.0 * np.array([np.cos(t), np.sin(t)]), L)
+            pg.draw.circle(overlay, (*self.c["GOAL"], 230), (int(q[0]), int(q[1])), 4, 2)
+        v = rig.vel[:2] / params.stage_speed_xy
+        if np.linalg.norm(v) > 0.02:
+            tail, head = self.to_px_f(rig.xy, L), self.to_px_f(rig.xy + 15.0 * v, L)
+            pg.draw.line(overlay, (*self.c["GOAL"], 220), tail, head, 2)
+            self._arrow_head(overlay, head, (2 * head[0] - tail[0], 2 * head[1] - tail[1]), (*self.c["GOAL"], 220), 6)
         s.blit(overlay, (0, 0))
 
-    def _draw_particles(self, state: SimState, params: PhysicsParams):
+    def _draw_particles(self, state: World, params: PhysicsParams):
+        """Robots at their real size (0.6 x 0.3 mm), drawn at least a few pixels long so they stay visible;
+        a standing robot shrinks to a square. Links join touching robots (assemblies)."""
         pg, s, L = self.pg, self.surface, params.table_size
-        pos = state.particle_pos
-        n = pos.shape[0]
+        pos, rot, n = state.pos, state.rot, state.n
         if n == 0:
             return
-        radii = params.particle_radius * state.particle_size
-        b = dipole_field(pos, state.source_pos, state.source_m)
-        m = particle_moments(state, params, b)
         if self.show_chains and n > 1:
             d = np.linalg.norm(pos[:, None] - pos[None], axis=-1)
-            touch = d < (radii[:, None] + radii[None, :]) * 1.08
-            for i, j in zip(*np.triu_indices(n, 1)):
-                if touch[i, j]:
-                    pg.draw.line(s, self.c["CHAIN"], self.to_px(pos[i], L), self.to_px(pos[j], L), 2)
-        robot = params.particle_kind == "permanent"
+            for i, j in zip(*np.nonzero(np.triu(d < 1.1 * params.robot_size[0], 1))):
+                pg.draw.line(s, self.c["CHAIN"], self.to_px(pos[i], L), self.to_px(pos[j], L), 1)
+        mdir = state.moment_dirs()
+        half_len_px = max(3.0, 0.5 * params.robot_size[0] * self.ppu)
+        half_wid_px = max(1.5, 0.5 * params.robot_size[1] * self.ppu)
         for i in range(n):
-            c = self.to_px(pos[i], L)
-            a = radii[i]
-            col = self.c["PARTICLE_BIG"] if state.particle_size[i] > 1.2 else self.c["PARTICLE"]
-            if robot:
-                # cuboid robot (2:1, as in the paper) seen from above: a standing robot shows a square
-                long_ax = state.particle_rot[i, :, 0]
-                flat = np.linalg.norm(long_ax[:2])
-                ref = long_ax[:2] if flat > 0.05 else state.particle_rot[i, :2, 1]
-                along = ref / max(np.linalg.norm(ref), 1e-9)
-                across = np.array([-along[1], along[0]])
-                half_len = 0.65 * a + 0.65 * a * flat
-                poly = self._poly(pos[i], along, across, half_len, 0.65 * a, L)
-                pg.draw.polygon(s, col, poly)
-                pg.draw.polygon(s, self.c["PARTICLE_DARK"], poly, 1)
-            else:
-                r = max(3, int(a * self.ppu))
-                pg.draw.circle(s, self.c["PARTICLE_DARK"], c, r + 1)
-                pg.draw.circle(s, col, c, r)
-                pg.draw.circle(s, self.c["HIGHLIGHT"], (c[0] - r // 3, c[1] - r // 3), max(1, r // 3))
-            total = np.linalg.norm(m[i])
-            if self.show_moments and total > 0.03:
-                mxy = m[i, :2]
-                # fade with |m| so weakly magnetised soft particles show (almost) no arrow
-                length = np.linalg.norm(mxy) / total * 2.2 * a * self.ppu * min(1.0, total / 0.3)
-                if length > 1.5:
-                    d = mxy / np.linalg.norm(mxy)
-                    tail = (c[0] - d[0] * length * 0.6, c[1] + d[1] * length * 0.6)
-                    head = (c[0] + d[0] * length, c[1] - d[1] * length)
-                    pg.draw.line(s, self.c["MOMENT"], tail, head, 2)
-                    self._arrow_head(s, head, (2 * head[0] - tail[0], 2 * head[1] - tail[1]), self.c["MOMENT"], 5)
-                if abs(m[i, 2]) / total > 0.3:
-                    pg.draw.circle(s, NORTH if m[i, 2] > 0 else SOUTH, c, max(2, int(0.4 * a * self.ppu)))
+            c = self.to_px_f(pos[i], L)
+            col = self.c[ROBOT_TYPES[robot_type(state.alpha[i])][1]]
+            long_ax = rot[i, :, 0]
+            flat = np.linalg.norm(long_ax[:2])
+            ref = long_ax[:2] if flat > 0.05 else rot[i, :2, 1]
+            ax = ref / max(np.linalg.norm(ref), 1e-9)
+            hl = half_wid_px + (half_len_px - half_wid_px) * flat
+            ux, uy = ax[0], -ax[1]  # screen y points down
+            vx, vy = -uy, ux
+            poly = [(c[0] + sa * hl * ux + sb * half_wid_px * vx, c[1] + sa * hl * uy + sb * half_wid_px * vy)
+                    for sa, sb in ((1, 1), (1, -1), (-1, -1), (-1, 1))]
+            pg.draw.polygon(s, col, poly)
+            if self.show_moments:
+                m = mdir[i, :2]
+                if np.linalg.norm(m) > 0.3:
+                    head = (c[0] + m[0] * 2 * half_len_px, c[1] - m[1] * 2 * half_len_px)
+                    pg.draw.line(s, self.c["MOMENT"], c, head, 1)
 
-    def _draw_hud(self, state: SimState, params: PhysicsParams, info: Dict[str, Any], action):
+    def _draw_hud(self, state: World, params: PhysicsParams, info: Dict[str, Any], action):
         pg, s = self.pg, self.surface
         x0 = self.margin * 2 + self.table_px
         y = self.margin
@@ -451,23 +420,31 @@ class Renderer:
             y += dy
 
         line("MagSwarm-RL", self.c["TEXT"], self.font_big, 30)
-        line(f"step {info.get('step', 0)}   t = {state.time:.2f}", self.c["TEXT_DIM"])
+        line(f"step {info.get('step', 0)}   t = {state.time:.2f} s", self.c["TEXT_DIM"])
         succ = info.get("is_success", False)
         if self.show_goal:
             line("SUCCESS" if succ else "running", self.c["GOAL"] if succ else self.c["TEXT_DIM"])
         y += 6
-        for k in range(state.source_pos.shape[0]):
-            d = state.source_dir[k]
-            col = _polarity_color(float(d[2]))
-            line(f"magnet {k + 1}  m = ({d[0]:+.2f}, {d[1]:+.2f}, {d[2]:+.2f})", col, self.font_small, 16)
-            for name, val in (("u", state.source_u[k]), ("spin", np.linalg.norm(state.source_omega[k]) / params.omega_max)):
-                s.blit(self.font_small.render(name, True, self.c["TEXT_DIM"]), (x0, y - 2))
-                self._bar(x0 + 40, y, self.panel_px - 76, 8, float(val), col, signed=False)
-                y += 14
-            y += 4
+        rig = state.rig
+        line(f"magnets  shaft ({rig.xy[0]:.0f}, {rig.xy[1]:.0f}) mm", self.c["TEXT"], self.font_small, 16)
+        line(f"gap {rig.gap:.1f} mm   B_max {b_max(rig.gap, params):.0f} mT", self.c["TEXT_DIM"], self.font_small, 16)
+        line(f"motor {rig.freq:.1f} Hz cw  (set {rig.cmd[0]:.1f})", self.c["TEXT_DIM"], self.font_small, 16)
+        self._bar(x0, y, self.panel_px - 36, 8, rig.freq / params.freq_max, NORTH, signed=False)
+        y += 16
+        line(f"stage v = ({rig.vel[0]:+.0f}, {rig.vel[1]:+.0f}, {-rig.vel[2]:+.1f}) mm/s",
+             self.c["TEXT_DIM"], self.font_small, 18)
+        if True:
+            present = sorted({robot_type(a) for a in state.alpha})
+            x = x0
+            for t in present:
+                pg.draw.rect(s, self.c[ROBOT_TYPES[t][1]], pg.Rect(x, y + 2, 14, 8))
+                pg.draw.rect(s, self.c["PARTICLE_DARK"], pg.Rect(x, y + 2, 14, 8), 1)
+                txt = self.font_small.render(ROBOT_TYPES[t][2], True, self.c["TEXT_DIM"])
+                s.blit(txt, (x + 18, y))
+                x += 24 + txt.get_width()
+            y += 18
         y += 6
-        line(f"particles: {state.n_particles}   sizes: " +
-             ", ".join(f"{v:g}" for v in np.unique(state.particle_size)), self.c["TEXT_DIM"])
+        line(f"robots: {state.n}  (0.6 x 0.3 mm, drawn bigger)", self.c["TEXT_DIM"])
         skip = {"step", "is_success", "action_penalty"}
         if not self.show_goal:  # goal metrics mean nothing without the goal on screen
             skip |= set(info) - {"energy"}
@@ -482,20 +459,17 @@ class Renderer:
             y += 6
             line("action", self.c["TEXT_DIM"])
             a = np.asarray(action).ravel()
-            names = ["wx", "wy", "wz", "u"]
-            for k in range(len(a) // 4):
-                for j in range(4):
-                    lbl = self.font_small.render(f"{k + 1}.{names[j]}", True, self.c["TEXT_DIM"])
-                    s.blit(lbl, (x0, y - 2))
-                    self._bar(x0 + 44, y, self.panel_px - 80, 8, float(a[4 * k + j]), self.c["WALL"])
-                    y += 13
+            for name, val in zip(["freq", "vx", "vy", "closer"], a):
+                s.blit(self.font_small.render(name, True, self.c["TEXT_DIM"]), (x0, y - 2))
+                self._bar(x0 + 50, y, self.panel_px - 86, 8, float(val), self.c["WALL"])
+                y += 13
         hint_y = self.height - self.margin - 8 * 16
         if y > hint_y:  # short window: no room for the key hints
             return
         y = hint_y
         for t in ["map: red = field up, blue = down,", "white = in-plane. Lines: in-plane B.",
-                  "robots: arrow = magnetization M,", "dot = vertical part, link = chain",
-                  "magnet: bar = moment, dashed = spin axis",
+                  "robots: line = magnetization M,", "link = touching (assembly)",
+                  "magnets: arc = motor spin, arrow = stage",
                   "F map  G lines  V arrows  M moments", "O goal  P look  H hud  Tab control",
                   "R reload yaml  N new layout  Esc quit"]:
             line(t, self.c["TEXT_DIM"], self.font_small, 16)

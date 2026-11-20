@@ -5,12 +5,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "magswarm"
 version = "0.1.0"
-description = "MagSwarm-RL: two movable magnetic sources herd a swarm of ferromagnetic particles (Gymnasium env)"
+description = "MagSwarm-RL: the magnetic microrobot swarm of Yang et al. (Device 2024) as a Gymnasium env"
 requires-python = ">=3.11"
-dependencies = ["gymnasium>=1.0", "numpy>=1.26", "pygame>=2.5", "pyyaml>=6"]
+dependencies = ["gymnasium>=1.0", "numpy>=1.26", "pygame>=2.5", "pyyaml>=6", "mujoco>=3.2", "numba>=0.59"]
 
 [project.optional-dependencies]
-dev = ["pytest", "matplotlib", "imageio"]
+dev = ["pytest", "matplotlib", "imageio", "magpylib>=5"]
 rl = ["stable-baselines3>=2.3", "sb3-contrib>=2.3"]
 
 [tool.setuptools.packages.find]
