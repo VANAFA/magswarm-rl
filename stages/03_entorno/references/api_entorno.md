@@ -1,23 +1,34 @@
 # API del entorno (Layer 3)
 
 ```python
-env = MagSwarmEnv(task: TaskSpec, physics: PhysicsParams, obs_mode="vector" | "image",
-                  n_particles=10, max_steps=300, substeps=10, render_mode=None)
+env = make_env("gather" | "reach", n_particles=10, obs_mode="swarm" | "vector", max_steps=300,
+               magnetization_angle=0 | 45 | 90, physics=PhysicsParams(...), render_mode=None)
 ```
 
-- `action_space`: `Box(-1, 1, shape=(8,))` → por imán: giro del eje (ω_x, ω_y, ω_z) e intensidad u.
-  Los imanes están **fijos** bajo la mesa (pedido del equipo, 2026-11-05, siguiendo a Yang et al. 2024):
-  el agente no los mueve, cambia el campo haciéndolos girar y regulando su intensidad.
-- `observation_space`:
-  - `"vector"`: `Dict(observation=Box, achieved_goal=Box, desired_goal=Box)`. Es el formato que pide HER
-    en SB3. `observation` = imanes (dirección del momento, u) + partículas (pos, padding hasta N_max, máscara)
-    + dirección del momento de cada robot (partículas permanentes).
-  - `"image"`: `Box(0, 255, shape=(C, 64, 64), uint8)` con canales [partículas, objetivo, B_z, |B| en el plano].
-    El objetivo va como canal de la imagen.
-- `compute_reward(achieved_goal, desired_goal, info)` vectorizado (requisito de HER).
-- `info`: `is_success`, métricas crudas (distancia, Chamfer, energía) para evaluación independiente de la
-  recompensa.
-- `reset(seed, options)`: `options` puede fijar objetivo, N y parámetros físicos (lo usan la demo y la
-  evaluación fuera de distribución).
-- Domain randomization: `PhysicsParams` admite rangos; se muestrea en cada `reset`.
-- Determinismo: misma seed → misma trayectoria.
+Física y unidades (mm, mg, s, mT): las de Yang et al. 2024 y su material suplementario. Ver
+`stages/03_entorno/output/reporte_entorno.md`. `scripts/paper_check.py` mide contra el paper cada número que
+una mesa plana puede reproducir; correlo después de tocar `PhysicsParams`.
+
+- `action_space`: `Box(-1, 1, shape=(4,))`. Son consignas del actuador del paper: una barra con dos imanes
+  de polaridad opuesta que gira en sentido horario sobre un eje vertical, montada en un stage x/y/z.
+  - a₀: frecuencia del motor (−1 = parado, +1 = 15 Hz).
+  - a₁, a₂: velocidad del stage en x e y (× 20 mm/s).
+  - a₃: acercamiento en z (× 30 mm/s; positivo = más cerca = campo más fuerte), entre 11 y 42 mm.
+
+  El motor y el stage llegan a la consigna dentro de sus límites de aceleración (`PhysicsParams`).
+  En el paper el conjunto se mueve a mano, sin realimentación ("directions were manipulated through movements
+  of rotating permanent magnets", Methods): los límites del stage en x/y son supuestos.
+- `observation_space`: `Dict(observation, achieved_goal, desired_goal)`, el formato que pide HER en SB3.
+  - `"swarm"` (por defecto): actuador (9 valores) + mapa de `grid × grid` con la fracción del enjambre y la
+    velocidad media por celda. No depende de N.
+  - `"vector"`: actuador + por robot posición, velocidad, dirección del momento, eje largo y altura, con
+    relleno hasta `n_max` y máscara.
+- `compute_reward(achieved_goal, desired_goal, info)` vectorizado. Un objetivo reetiquetado cuenta como éxito.
+- `info`: `is_success` y métricas crudas (distancia, fracción adentro, dispersión, energía) para evaluar
+  independientemente de la recompensa.
+- `reset(seed, options)`: `options` puede fijar:
+  - `goal`, `particle_pos`, `heading`, `magnetization_angle` y `physics`;
+  - el estado inicial del actuador: `rig_xy`, `rig_gap`, `rig_angle`, `rig_freq`, recortados a lo que el
+    hardware permite.
+- Domain randomization: `PhysicsParams.randomize = {nombre: (bajo, alto)}`, que se muestrea en cada `reset`.
+- Determinismo: la misma seed da la misma trayectoria.

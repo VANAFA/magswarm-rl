@@ -1,267 +1,210 @@
-"""Analytic tests of ``magswarm.physics`` (minimum list in stages/02_modelo_fisico/references/fisica_magnetica.md,
-plus the fixed spinning magnets and the permanent robots of Yang et al. 2024)."""
+"""Tests of ``magswarm.field`` and ``magswarm.physics`` against Magpylib, analytic identities and the numbers of
+Yang et al., Device 2024 (figures of its Supplemental Information)."""
 
+import magpylib as magpy
 import numpy as np
+import pytest
 
-from magswarm.physics import (
-    RHO_MAX_FORCE,
-    PhysicsParams,
-    SimState,
-    apply_source_action,
-    body_moment,
-    contact_forces,
-    dipole_dipole_field,
-    dipole_dipole_forces,
-    dipole_field,
-    dipole_field_and_jacobian,
-    field_tensor,
-    grad_b_squared,
-    integrate,
-    permanent_moments,
-    single_source_b_squared,
-    single_source_radial_force,
-    source_forces,
-    total_forces,
-)
+from magswarm.field import rig_field_np
+from magswarm.physics import (PhysicsParams, Rig, World, apply_rig_action, b_max, field_at, magnet_centres,
+                              magnetic_wrench, pole_offsets, step_rig)
 
-UP = np.array([[0.0, 0.0, 1.0]])
+P = PhysicsParams()
+C = np.array([60.0, 60.0])
 
 
-def state(particles, src=((3.0, 3.0),), m=UP, sizes=None, rot=None):
-    particles = np.asarray(particles, dtype=float)
-    src = np.asarray(src, dtype=float)
-    m = np.asarray(m, dtype=float)
-    u = np.linalg.norm(m, axis=-1)
-    return SimState(src, m / np.maximum(u, 1e-12)[:, None], u, particles,
-                    np.ones(len(particles)) if sizes is None else np.asarray(sizes, float), particle_rot=rot)
+# ---- field ------------------------------------------------------------------------------------------
 
 
-SOFT = dict(particle_kind="soft", table_size=6.0)
+def test_field_matches_magpylib():
+    """The paper simulates the field with Magpylib (Fig. S20): same model, to machine precision."""
+    half, R, pol, gap, ang = P.magnet_half, P.rig_radius, P.magnet_polarization, 20.0, 0.7
+    blocks = [magpy.magnet.Cuboid(polarization=(0, 0, s * pol / 1000), dimension=tuple(2 * half),
+                                  position=(s * R, 0, -gap - half[2])) for s in (1, -1)]
+    for b in blocks:
+        b.rotate_from_angax(np.degrees(ang), "z", anchor=0)
+    pts = np.c_[np.random.default_rng(0).uniform(-60, 60, (30, 2)), np.full(30, 0.15)]
+    ref = magpy.getB(blocks, pts, sumup=True) * 1000
+    mine, _ = rig_field_np(pts, 0, 0, ang, gap, R, half, pol)
+    assert np.allclose(mine, ref, rtol=1e-9, atol=1e-9)
 
 
-# ---- fields -----------------------------------------------------------------------------------------
+def test_field_jacobian_is_the_derivative():
+    pts = np.c_[np.random.default_rng(1).uniform(20, 100, (10, 2)), np.full(10, 0.2)]
+    rig = Rig(C.copy(), 13.0, angle=0.4)
+    _, jac = field_at(pts, rig, P)
+    eps = 1e-4
+    for i in range(3):
+        d = np.eye(3)[i] * eps
+        fd = (field_at(pts + d, rig, P)[0] - field_at(pts - d, rig, P)[0]) / (2 * eps)
+        assert np.allclose(jac[:, :, i], fd, rtol=1e-5, atol=1e-5)
 
 
-def test_vertical_magnet_b_squared_matches_closed_form():
-    rho = np.array([0.0, 0.2, 0.5, 1.0, 2.0, 4.0])
-    b = dipole_field(np.stack([rho, 0 * rho], -1), np.zeros((1, 2)), UP)
-    assert np.allclose(np.sum(b * b, -1), single_source_b_squared(rho), rtol=1e-12)
-    assert np.allclose(b[0], [0, 0, 2.0])
+def test_field_against_the_paper():
+    """Fig. S19: B_max 260 / 150 / 30 mT at 13 / 20 / 42 mm (the fit is 9% high at 13 mm, see the report) and
+    its gradient 7 / 2.3 / 0.15 T/m; Methods: 0.35 T at the closest gap. Fig. S4 (far): horizontal ~22 mT at the
+    shaft, ~30 mT vertical 35 mm out. Fig. S23: the robots orbit ~28 mm from the shaft, where |B| peaks at the
+    13 mm gap."""
+    assert 250 < b_max(13.0, P) < 300 and 130 < b_max(20.0, P) < 165 and 26 < b_max(42.0, P) < 34
+    assert 330 < b_max(P.gap_range[0], P) < 370
+    r = np.linspace(0, 60, 601)
+    for gap, grad in ((13.0, 7.0), (20.0, 2.3), (42.0, 0.15)):
+        mag = np.linalg.norm(field_at(C + np.c_[r, 0 * r], Rig(C.copy(), gap), P)[0], axis=1)
+        k = np.argmax(mag)
+        assert 0.7 * grad < (mag[k] - mag[0]) / r[k] < 1.3 * grad  # mT/mm = T/m
+    rig = Rig(C.copy(), 42.0)
+    b, _ = field_at(np.array([C, C + [35.0, 0]]), rig, P)
+    assert 18 < np.hypot(*b[0, :2]) < 30 and abs(b[0, 2]) < 1e-6 and 25 < abs(b[1, 2]) < 35
+    r = np.linspace(0, 60, 241)
+    b, _ = field_at(C + np.c_[r, 0 * r], Rig(C.copy(), 13.0), P)
+    assert 25 < r[np.argmax(np.linalg.norm(b, axis=1))] < 31
 
 
-def test_horizontal_magnet_and_field_tensor():
-    m = np.array([[0.3, -0.8, 0.5]])
-    p = np.array([[0.7, -0.4]])
-    assert np.allclose(dipole_field(np.zeros((1, 2)), np.zeros((1, 2)), np.array([[1.0, 0, 0]])), [[-1, 0, 0]])
-    assert np.allclose(dipole_field(p, np.zeros((1, 2)), m)[0], field_tensor(p[0], np.zeros(2)) @ m[0])
+# ---- actuator ---------------------------------------------------------------------------------------
 
 
-def test_jacobian_matches_finite_differences():
-    rng = np.random.default_rng(0)
-    src, m, pts = rng.uniform(0, 4, (2, 2)), rng.normal(size=(2, 3)), rng.uniform(0, 4, (50, 2))
-    _, j = dipole_field_and_jacobian(pts, src, m)
-    eps = 1e-6
-    for i in range(2):
-        dp = np.eye(2)[i] * eps
-        fd = (dipole_field(pts + dp, src, m) - dipole_field(pts - dp, src, m)) / (2 * eps)
-        assert np.allclose(j[:, :, i], fd, rtol=1e-5, atol=1e-7)
-    _, grad = grad_b_squared(pts, src, m)
-    for i in range(2):
-        dp = np.eye(2)[i] * eps
-        bp, bm = dipole_field(pts + dp, src, m), dipole_field(pts - dp, src, m)
-        assert np.allclose(grad[:, i], (np.sum(bp**2, -1) - np.sum(bm**2, -1)) / (2 * eps), rtol=1e-4, atol=1e-7)
+def test_motor_ramps_and_turns_clockwise_only():
+    rig = Rig(C.copy(), 20.0)
+    apply_rig_action(rig, [1.0, 0, 0, 0], P)
+    freqs = []
+    for _ in range(25):
+        step_rig(rig, P, P.control_dt)
+        freqs.append(rig.freq)
+    assert np.all(np.diff([0.0] + freqs) <= P.motor_accel * P.control_dt + 1e-9)
+    assert freqs[19] == P.freq_max and freqs[18] < P.freq_max  # 1 s to reach 15 Hz
+    apply_rig_action(rig, [-1.0, 0, 0, 0], P)  # -1 = stopped, never backwards
+    for _ in range(30):
+        step_rig(rig, P, P.control_dt)
+        assert rig.freq >= 0.0
+    assert rig.freq == 0.0
+    rig = Rig(C.copy(), 20.0, freq=2.0)
+    rig.cmd[0] = 2.0
+    step_rig(rig, P, 0.01)
+    assert np.isclose(rig.angle, 2 * np.pi - 2 * np.pi * 2.0 * 0.01)  # clockwise = decreasing angle
 
 
-def test_soft_force_closed_form_and_peak():
-    rho = np.linspace(0.01, 3, 300)
-    _, grad = grad_b_squared(np.stack([rho, 0 * rho], -1), np.zeros((1, 2)), UP)
-    assert np.allclose(grad[:, 0], single_source_radial_force(rho), rtol=1e-10)
-    assert abs(rho[np.argmax(-grad[:, 0])] - RHO_MAX_FORCE) < 0.01
+def test_stage_obeys_speed_acceleration_and_travel():
+    rig = Rig(np.array([110.0, 60.0]), 20.0)
+    apply_rig_action(rig, [-1, 1.0, -1.0, 1.0], P)
+    xy, gap = [rig.xy.copy()], [rig.gap]
+    chunk = P.sim_dt * P.field_every  # the world steps the actuator at this rate
+    for _ in range(200):
+        for _ in range(round(P.control_dt / chunk)):
+            step_rig(rig, P, chunk)
+        xy.append(rig.xy.copy())
+        gap.append(rig.gap)
+    v = np.diff(xy, axis=0) / P.control_dt
+    assert np.all(np.abs(v) <= P.stage_speed_xy + 1e-9)
+    assert np.all(np.abs(np.diff(gap)) <= P.stage_speed_z * P.control_dt + 1e-9)
+    assert np.all(np.abs(np.diff(v, axis=0)) <= P.stage_accel_xy * P.control_dt + 1e-9)
+    assert abs(rig.xy[0] - P.table_size) < 0.05 and abs(rig.vel[0]) < 1e-9  # braked in time at the end of travel
+    assert abs(rig.gap - P.gap_range[0]) < 0.05 and abs(rig.vel[2]) < 1e-9  # as close as it goes
+    assert np.isclose(np.linalg.norm(np.diff(magnet_centres(rig, P), axis=0)), 2 * P.rig_radius)
 
 
-def test_relative_orientation_of_the_two_magnets_matters():
-    src = np.array([[2.0, 3.0], [4.0, 3.0]])
-    same = dipole_field(np.array([[3.0, 3.0]]), src, np.array([[0, 0, 1.0], [0, 0, 1.0]]))
-    opp = dipole_field(np.array([[3.0, 3.0]]), src, np.array([[0, 0, 1.0], [0, 0, -1.0]]))
-    assert abs(same[0, 2]) > 1e-6 and abs(opp[0, 2]) < 1e-12
-    assert abs(opp[0, 0]) > 1e-6 and abs(same[0, 0]) < 1e-12
+# ---- magnetic forces --------------------------------------------------------------------------------
 
 
-# ---- magnets ----------------------------------------------------------------------------------------
+def _wrench(pos, rot, alpha, rig, cutoff=0.0):
+    return magnetic_wrench(np.ascontiguousarray(pos), np.ascontiguousarray(rot), np.asarray(alpha, float),
+                           rig.xy[0], rig.xy[1], rig.angle, rig.gap - P.gap_offset, P.rig_radius, P.magnet_half,
+                           P.magnet_polarization, P.robot_moment, P.robot_susceptibility, *pole_offsets(P), cutoff)
 
 
-def test_magnets_spin_about_their_shaft_and_never_move():
-    params = PhysicsParams(**SOFT)
-    st = state([[1.0, 1.0]], src=((2.0, 3.0), (4.0, 3.0)), m=[[0, 0, 1.0], [1.0, 0, 0]])
-    pos0 = st.source_pos.copy()
-    apply_source_action(st, [0.5, 0, 0, 1, 0, 0, -0.5, 1], params)
-    integrate(st, params)
-    angle = 0.5 * params.omega_max * params.control_dt
-    assert np.allclose(st.source_dir[0], [0, -np.sin(angle), np.cos(angle)], atol=1e-9)  # about +x
-    assert np.allclose(st.source_dir[1], [np.cos(angle), -np.sin(angle), 0], atol=1e-9)  # about -z
-    assert np.allclose(np.linalg.norm(st.source_dir, axis=-1), 1.0)
-    assert np.array_equal(st.source_pos, pos0)
-    # a new shaft makes the moment perpendicular to it
-    apply_source_action(st, [0, 0, 0.2, 1, 0, 0, 0, 1], params)
-    integrate(st, params)
-    assert abs(st.source_dir[0, 2]) < 1e-9
-    # strength slews and stays in [0, 1]
-    assert np.allclose(st.source_u, [0.75, 0.75]) or np.all(st.source_u <= 1.0)
+def test_force_from_the_magnets_is_the_gradient_of_the_energy():
+    """F = grad(m_rem . B + chi |B|^2 / 2) for a robot of fixed orientation."""
+    rng = np.random.default_rng(2)
+    rig = Rig(C.copy(), 16.0, angle=0.3)
+    pos = np.c_[C + rng.uniform(-40, 40, (5, 2)), np.full(5, 0.15)]
+    rot = np.stack([np.linalg.qr(rng.normal(size=(3, 3)))[0] for _ in range(5)])
+    rot *= np.sign(np.linalg.det(rot))[:, None, None]
+    alpha = rng.choice(np.deg2rad([0, 45, 90]), 5)
+    f, _, _, _ = _wrench(pos, rot, alpha, rig)
+    m_rem = P.robot_moment * np.einsum("nij,nj->ni", rot, np.c_[np.cos(alpha), np.sin(alpha), 0 * alpha])
+
+    def energy(x):
+        b, _ = field_at(x, rig, P)
+        return np.sum(m_rem * b, axis=1) + 0.5 * P.robot_susceptibility * np.sum(b * b, axis=1)
+
+    for i in range(3):
+        d = np.eye(3)[i] * 1e-4
+        assert np.allclose(f[:, i], (energy(pos + d) - energy(pos - d)) / 2e-4, rtol=1e-4, atol=1e-2)
 
 
-# ---- soft particles ---------------------------------------------------------------------------------
-
-
-def test_soft_particle_converges_onto_magnet():
-    params = PhysicsParams(dd_contact_ratio=0.0, **SOFT)
-    st = state([[3.6, 3.3]])
-    for _ in range(100):
-        integrate(st, params)
-    assert np.linalg.norm(st.particle_pos[0] - [3.0, 3.0]) < 1e-3
-
-
-def test_dipole_dipole_head_to_tail_attracts_side_by_side_repels():
-    radii = np.full(2, 0.05)
-    pos = np.array([[0.0, 0.0], [0.5, 0.0]])
-    f = dipole_dipole_forces(pos, np.array([[1.0, 0, 0], [1.0, 0, 0]]), radii, kappa=1.0)
-    assert f[1, 0] < 0 < f[0, 0]
-    f = dipole_dipole_forces(pos, np.array([[0, 0, 1.0], [0, 0, 1.0]]), radii, kappa=1.0)
-    assert f[1, 0] > 0 > f[0, 0] and np.isclose(f[1, 0], 3.0 / 0.5**4)
-
-
-def test_internal_forces_sum_to_zero():
-    rng = np.random.default_rng(1)
-    pos, m, radii = rng.uniform(0, 1, (15, 2)), rng.normal(size=(15, 3)), np.full(15, 0.05)
-    assert np.allclose(dipole_dipole_forces(pos, m, radii, 0.1).sum(0), 0, atol=1e-9)
-    assert np.allclose(contact_forces(pos, radii, 100.0).sum(0), 0, atol=1e-9)
-
-
-def test_dipole_field_consistent_with_dipole_force():
-    """Force on j is grad_j (m_j . B_others(x_j))."""
-    rng = np.random.default_rng(6)
-    pos, m, radii, kappa = rng.uniform(0, 2, (5, 2)), rng.normal(size=(5, 3)), np.full(5, 0.01), 0.3
-    f = dipole_dipole_forces(pos, m, radii, kappa)
-    eps = 1e-6
-    for j in range(5):
-        for i in range(2):
-            pp, pm = pos.copy(), pos.copy()
-            pp[j, i] += eps
-            pm[j, i] -= eps
-            up = m[j] @ dipole_dipole_field(pp, m, radii, kappa)[j]
-            um = m[j] @ dipole_dipole_field(pm, m, radii, kappa)[j]
-            assert np.isclose(f[j, i], (up - um) / (2 * eps), rtol=1e-4, atol=1e-6)
-
-
-def test_time_step_convergence():
-    params = PhysicsParams()
+def test_robot_robot_forces_cancel_and_head_to_tail_attracts():
+    rig = Rig(np.array([500.0, 500.0]), 42.0)  # magnets far away: only the robots act on each other
     rng = np.random.default_rng(3)
-    s1 = state(rng.uniform(2.0, 4.0, (6, 2)), src=((2.0, 3.0), (4.0, 3.0)), m=[[0, 0, 1.0], [0.5, 0, 0]])
-    s2 = s1.copy()
-    for st, n in ((s1, 25), (s2, 50)):
-        apply_source_action(st, [0.3, 0, 0, 1, 0, 0.2, 0.2, 1], params)
-        for _ in range(10):
-            integrate(st, params, n_substeps=n)
-    assert np.max(np.linalg.norm(s1.particle_pos - s2.particle_pos, axis=-1)) < 0.05
+    pos = np.c_[60 + rng.uniform(-1, 1, (6, 2)), np.full(6, 0.15)]
+    f, _, _, _ = _wrench(pos, np.stack([np.eye(3)] * 6), np.zeros(6), rig, cutoff=3.0)
+    assert np.allclose(f.sum(axis=0), 0.0, atol=1e-5 * np.abs(f).max())  # residue: the far magnets
+    pair = np.array([[60.0, 60.0, 0.15], [60.7, 60.0, 0.15]])  # end to end, both moments along +x
+    f, _, _, _ = _wrench(pair, np.stack([np.eye(3)] * 2), np.zeros(2), rig, cutoff=3.0)
+    assert f[0, 0] > 0 > f[1, 0]
 
 
-def test_no_particle_leaves_the_table_under_random_actions():
-    for kind in ("soft", "permanent"):
-        params = PhysicsParams(particle_kind=kind, substeps=10)
-        rng = np.random.default_rng(4)
-        st = state(rng.uniform(0.5, 5.5, (20, 2)), src=((2.0, 3.0), (4.0, 3.0)), m=[[0, 0, 1.0], [0, 0, 1.0]],
-                   sizes=rng.choice([1.0, 1.5], 20))
-        radii = params.particle_radius * st.particle_size
-        for _ in range(300):
-            apply_source_action(st, rng.uniform(-1, 1, 8), params)
-            integrate(st, params)
-            assert np.all(st.particle_pos >= radii[:, None] - 1e-9)
-            assert np.all(st.particle_pos <= params.table_size - radii[:, None] + 1e-9)
-        assert np.all(np.isfinite(st.particle_pos)) and np.allclose(np.linalg.det(st.particle_rot), 1.0)
+# ---- behaviour against the paper (MuJoCo world) -----------------------------------------------------
 
 
-def test_large_particles_are_faster():
-    params = PhysicsParams(dd_contact_ratio=0.0, **SOFT)
-    st = state([[3.0, 4.2], [3.0, 1.8]], sizes=[1.0, 1.5])
-    f, _, _ = total_forces(st, params)
-    v = np.linalg.norm(f, axis=-1) / st.particle_size
-    assert v[1] > v[0]
+def _orbit(freq, n=4, seconds=2.0):
+    p = PhysicsParams(motor_accel=50.0)
+    w = World(p, n)
+    rng = np.random.default_rng(1)
+    rig = Rig(C.copy(), 13.0)
+    rig.cmd[0] = freq
+    w.reset(C + [28.0, 0.0] + rng.uniform(-2, 2, (n, 2)), rng.uniform(0, np.pi, n), 90.0, rig)
+    w.step(duration=seconds)
+    near = np.min(np.linalg.norm(w.pos[:, None] - magnet_centres(w.rig, p)[None], axis=-1), axis=1) < 15
+    return near.mean(), np.linalg.norm(w.pos - C, axis=1)[near].mean() if near.any() else np.nan, w
 
 
-# ---- permanent robots -------------------------------------------------------------------------------
+def test_orbital_dragging_follows_slow_and_is_lost_fast():
+    """Fig. S23: at 260 mT the swarm follows the magnets on an orbit of ~27.5 mm at 1 Hz; above 7 Hz it is lost."""
+    follow, radius, w = _orbit(1.0)
+    assert follow == 1.0 and 26.0 < radius < 30.0
+    assert np.all(w.pos3[:, 2] < 1.0)  # dragged along the workspace, not thrown
+    follow, _, _ = _orbit(12.0)
+    assert follow < 0.5
 
 
-PERM = dict(particle_kind="permanent", table_size=6.0)
+@pytest.mark.parametrize("alpha", [0.0, 90.0])
+def test_assembly_spins_in_place_with_the_field(alpha):
+    """Fig. 2 / S13: in the weak field at the shaft an assembly turns clockwise at the field's frequency."""
+    p = PhysicsParams(motor_accel=50.0)
+    w = World(p, 5)
+    row = np.arange(5) - 2
+    pos = C + (np.c_[0.62 * row, 0 * row] if alpha == 0 else np.c_[0 * row, 0.32 * row])
+    w.reset(pos, np.zeros(5), alpha, Rig(C.copy(), 42.0))
+    w.step(duration=0.3)
+    w.rig.cmd[0] = 2.5
+    w.step(duration=1.0)
+    angles = []
+    for _ in range(80):
+        w.step(duration=0.005)
+        d = w.moment_dirs().mean(axis=0)
+        angles.append(np.arctan2(d[1], d[0]))
+    rate = -np.diff(np.unwrap(angles)).mean() / 0.005 / (2 * np.pi)
+    assert abs(rate - 2.5) < 0.1
+    assert np.linalg.norm(w.pos.mean(axis=0) - C) < 1.5 and np.linalg.norm(w.pos - w.pos.mean(0), axis=1).max() < 2.0
 
 
-def test_permanent_force_is_gradient_of_m_dot_b():
-    params = PhysicsParams(**PERM)
-    rng = np.random.default_rng(5)
-    from magswarm.physics import rotation_matrices
-
-    st = state(rng.uniform(1.5, 4.5, (8, 2)), src=((2.5, 3.0), (3.8, 2.6)), m=[[0, 0, 1.0], [0.3, -0.5, 0.2]],
-               rot=rotation_matrices(rng.normal(size=(8, 3))))
-    f, _ = source_forces(st, params)
-    m = permanent_moments(st, params)
-    eps = 1e-6
-    for i in range(2):
-        dp = np.eye(2)[i] * eps
-        up = np.sum(m * dipole_field(st.particle_pos + dp, st.source_pos, st.source_m), -1)
-        um = np.sum(m * dipole_field(st.particle_pos - dp, st.source_pos, st.source_m), -1)
-        assert np.allclose(f[:, i], (up - um) / (2 * eps), rtol=1e-5, atol=1e-7)
+def test_robots_stay_on_the_workspace_under_random_actions():
+    p = PhysicsParams()
+    w = World(p, 8)
+    rng = np.random.default_rng(4)
+    w.reset(rng.uniform(10, 110, (8, 2)), rng.uniform(0, np.pi, 8), 0.0, Rig(C.copy(), 30.0))
+    for _ in range(40):
+        apply_rig_action(w.rig, rng.uniform(-1, 1, 4), p)
+        w.step()
+        assert np.all(np.isfinite(w.pos3)) and np.all(w.pos >= 0) and np.all(w.pos <= p.table_size)
 
 
-def test_robot_aligns_with_field_and_is_dragged_onto_static_magnet():
-    params = PhysicsParams(dd_contact_ratio=0.0, **PERM)
-    st = state([[3.5, 3.0]])  # lying flat, moment along +x
-    for _ in range(100):
-        integrate(st, params)
-    m = permanent_moments(st, params)[0]
-    b = dipole_field(st.particle_pos, st.source_pos, st.source_m)[0]
-    assert m @ b / (np.linalg.norm(m) * np.linalg.norm(b)) > 0.999
-    assert np.linalg.norm(st.particle_pos[0] - [3.0, 3.0]) < 0.05
-
-
-def test_spinning_magnet_rolls_robot_and_vertical_spin_does_not():
-    """Above a magnet spinning about +x the field turns about -x, so the robot rolls along +y."""
-    params = PhysicsParams(dd_contact_ratio=0.0, **PERM)
-    st = state([[3.0, 3.0]])
-    apply_source_action(st, [0.6, 0, 0, 1], params)
-    for _ in range(6):
-        integrate(st, params)
-    d = st.particle_pos[0] - [3.0, 3.0]
-    assert d[1] > 0.15 and abs(d[0]) < 0.02
-    st = state([[3.0, 3.0]])
-    apply_source_action(st, [0, 0, 0.6, 1], params)
-    for _ in range(6):
-        integrate(st, params)
-    assert np.linalg.norm(st.particle_pos[0] - [3.0, 3.0]) < 0.01
-
-
-def test_spin_rate_switches_between_dragging_and_rolling():
-    """Like the paper's mode switching: a slow spin lets the gradient drag the robot onto the magnet
-    (-y here), a fast one makes it roll away from it (+y)."""
-    params = PhysicsParams(dd_contact_ratio=0.0, **PERM)
-
-    def dy(rate):
-        st = state([[3.0, 3.6]])
-        apply_source_action(st, [rate, 0, 0, 1], params)
-        for _ in range(20):
-            integrate(st, params)
-        return st.particle_pos[0, 1] - 3.6
-
-    assert dy(0.1) < -0.3 and dy(1.0) > 0.5
-
-
-def test_permanent_robots_chain_head_to_tail():
-    params = PhysicsParams(**PERM)
-    a = params.particle_radius
-    from magswarm.physics import rotation_matrices
-
-    st = state([[3.0, 3.0], [3.0 + 3 * a, 3.0]], m=[[0, 0, 0.0]],
-               rot=rotation_matrices(np.array([[0, 0, 0.3], [0, 0, -0.4]])))
-    for _ in range(100):
-        integrate(st, params)
-    d = st.particle_pos[1] - st.particle_pos[0]
-    m = permanent_moments(st, params)
-    assert np.linalg.norm(d) < 2.1 * a
-    assert abs(m[0, :2] @ d) / (np.linalg.norm(m[0]) * np.linalg.norm(d)) > 0.98 and m[0] @ m[1] > 0
+def test_a_lone_robot_stays_put_in_the_weak_static_field():
+    """Fig. S6: spinning needs only 0.15 T/m, a gradient force well under the friction on a robot lying on the
+    dry workspace. With the magnets as far as they go and the motor stopped, a robot 20 mm from the shaft must
+    not slide across the dish (the 12/11 calibration let it, and a trained policy exploited it)."""
+    for alpha in (0.0, 90.0):
+        w = World(PhysicsParams(), 1)
+        start = C + [20.0 * np.cos(0.6), 20.0 * np.sin(0.6)]
+        w.reset(start[None], np.array([0.3]), alpha, Rig(C.copy(), 42.0))
+        w.step(duration=2.0)
+        assert np.linalg.norm(w.pos[0] - start) < 2.0

@@ -1,13 +1,13 @@
-"""Interactive window: the two magnets are fixed under the table; spin them by hand, or watch a baseline.
+"""Interactive window: drive the paper's actuator by hand, or watch a baseline.
 
     .venv/bin/python scripts/demo.py                      # reads configs/sandbox.yaml
     .venv/bin/python scripts/demo.py --config other.yaml --controller baseline
 
 Every tunable value lives in the YAML. Edit it and press R: it reloads without closing the window.
 
-Magnet 1: WASD roll direction for the robots above it, Q/E spin about the vertical, Z/X strength -/+.
-Magnet 2: arrows roll direction, comma/period spin about the vertical, [ / ] strength -/+.
-1..9, 0: spin speed 10%..100% (slow = robots get dragged onto the magnet, fast = they roll).
+The two magnets ride one bar under the workspace (Yang et al. 2024). WASD or arrows: move the stage.
+X / Z: magnets closer (stronger field) / farther. E / Q: motor set point +1.5 / -1.5 Hz (clockwise, as in the
+paper), C: stop the motor, 1..9, 0: set point 1.5..15 Hz. The motor and the stage take time to get there.
 Tab: keyboard -> baseline -> random.   F field map, G field lines, V arrows, M moments, H hud,
 O goal, P dark/paper look, Space pause, R reload the YAML and restart, N new random layout, Esc quit.
 """
@@ -26,25 +26,13 @@ from magswarm.env import make_env
 CONTROLLERS = ["keyboard", "baseline", "random"]
 TOGGLES = {pygame.K_f: "show_field", pygame.K_g: "show_field_lines", pygame.K_v: "show_arrows",
            pygame.K_m: "show_moments", pygame.K_h: "show_hud", pygame.K_o: "show_goal"}
-KEYS = [  # (left, right, down, up, spin -, spin +, weaker, stronger) per magnet
-    (pygame.K_a, pygame.K_d, pygame.K_s, pygame.K_w, pygame.K_q, pygame.K_e, pygame.K_z, pygame.K_x),
-    (pygame.K_LEFT, pygame.K_RIGHT, pygame.K_DOWN, pygame.K_UP, pygame.K_COMMA, pygame.K_PERIOD,
-     pygame.K_LEFTBRACKET, pygame.K_RIGHTBRACKET),
-]
 
 
-def keyboard_action(keys, strength, rate):
-    """Right above a magnet the field turns opposite to it, so rolling along d needs the shaft along
-    (d_y, -d_x): W spins magnet 1 about +x and the robots above it roll towards +y."""
-    action = []
-    for k, (l, r, dn, up, sm, sp, wk, st) in enumerate(KEYS):
-        d = np.array([keys[r] - keys[l], keys[up] - keys[dn]], dtype=float)
-        w = np.array([d[1], -d[0], keys[sp] - keys[sm]], dtype=float)
-        if np.linalg.norm(w) > 0:
-            w *= rate / np.linalg.norm(w)
-        strength[k] = float(np.clip(strength[k] + 0.03 * (keys[st] - keys[wk]), 0.0, 1.0))
-        action += [*w, 2 * strength[k] - 1]
-    return np.array(action)
+def keyboard_action(keys, freq):
+    """Action from the held keys; ``freq`` is the motor set point as a fraction of 15 Hz, changed by key presses."""
+    vx = (keys[pygame.K_d] or keys[pygame.K_RIGHT]) - (keys[pygame.K_a] or keys[pygame.K_LEFT])
+    vy = (keys[pygame.K_w] or keys[pygame.K_UP]) - (keys[pygame.K_s] or keys[pygame.K_DOWN])
+    return np.array([2.0 * freq - 1.0, vx, vy, keys[pygame.K_x] - keys[pygame.K_z]], dtype=float)
 
 
 def load(path):
@@ -54,14 +42,13 @@ def load(path):
     scene = cfg["scene"]
     env = make_env(scene["task"], physics=PhysicsParams(**cfg["physics"]), n_particles=scene["n_particles"],
                    max_steps=10**9, terminate_on_success=scene["show_goal"], render_mode="human",
+                   magnetization_angle=scene["magnetization_angle"],
                    render_options={"style": scene["style"], "show_goal": scene["show_goal"]})
     return env, scene
 
 
 def restart(env, scene, seed):
-    sizes = np.random.default_rng(seed).choice(scene["particle_sizes"], scene["n_particles"])
-    env.reset(seed=seed, options={"particle_size": sizes, "source_dir": scene["source_dir"],
-                                  "source_u": scene["source_u"]})
+    env.reset(seed=seed, options={"rig_gap": scene["rig_gap"], "rig_freq": scene["rig_freq"]})
 
 
 def main():
@@ -74,8 +61,8 @@ def main():
     seed = scene["seed"]
     restart(env, scene, seed)
     ren = env._renderer
-    controller, paused, rate = args.controller, False, 1.0
-    strength = [float(u) for u in scene["source_u"]]
+    controller, paused = args.controller, False
+    freq = scene["rig_freq"] / env.physics.freq_max
     rng = np.random.default_rng(seed)
     error = ""
 
@@ -105,21 +92,25 @@ def main():
                 env, scene, seed, error = new_env, new_scene, new_scene["seed"], ""
                 ren.set_style(scene["style"])
                 ren.show_goal = scene["show_goal"]
-                strength = [float(u) for u in scene["source_u"]]
+                freq = scene["rig_freq"] / env.physics.freq_max
                 restart(env, scene, seed)
             elif ev.key == pygame.K_n:
                 seed += 1
                 restart(env, scene, seed)
+            elif ev.key in (pygame.K_q, pygame.K_e):
+                freq = float(np.clip(freq + (0.1 if ev.key == pygame.K_e else -0.1), 0.0, 1.0))
+            elif ev.key == pygame.K_c:
+                freq = 0.0
             elif pygame.K_0 <= ev.key <= pygame.K_9:
-                rate = (ev.key - pygame.K_0 or 10) / 10
+                freq = (ev.key - pygame.K_0 or 10) / 10
         pygame.display.set_caption(
-            f"MagSwarm-RL  |  {controller}  |  spin {rate:.0%}  |  seed {seed}"
+            f"MagSwarm-RL  |  {controller}  |  motor set point {freq * env.physics.freq_max:.1f} Hz  |  seed {seed}"
             + ("  |  PAUSED" if paused else "") + (f"  |  YAML ERROR: {error}" if error else ""))
         if paused:
             env.render()
             continue
         if controller == "keyboard":
-            action = keyboard_action(pygame.key.get_pressed(), strength, rate)
+            action = keyboard_action(pygame.key.get_pressed(), freq)
         elif controller == "baseline":
             action = BASELINES[scene["task"]](env)
         else:

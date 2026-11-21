@@ -1,7 +1,5 @@
-"""MagSwarm-RL: a 2D table with movable magnetic sources driving ferromagnetic particles."""
+"""MagSwarm-RL: the magnetic microrobot swarm of Yang et al., Device 2024, driven by a learned controller."""
 
-from magswarm.physics import PhysicsParams, SimState
-from magswarm.tasks import ReachTask, GatherTask, TaskSpec
-from magswarm.env import MagSwarmEnv
+from magswarm.physics import PhysicsParams, Rig, World
 
-__all__ = ["PhysicsParams", "SimState", "TaskSpec", "ReachTask", "GatherTask", "MagSwarmEnv"]
+__all__ = ["PhysicsParams", "Rig", "World"]
