@@ -1,6 +1,6 @@
 # N0 — Llevar | revisión de tareas (Joaco)
 
-Estado: definición auditada en el snapshot del 21/11; evaluación física pendiente.
+Estado: definición auditada en el snapshot del 21/11; evaluación en simulación completada.
 
 - `make_env("reach")`: un robot, 300 pasos máximo, 0,05 s por paso, observación `Dict` con 441 componentes de `observation` (9 del actuador + 3×12²), objetivo alcanzado y deseado de 2 componentes en mm. Acciones continuas normalizadas de 4 componentes: frecuencia del motor, velocidad XY, aproximación Z.
 - Distancia d = ||p₀ − g||₂. Éxito d ≤ 5 mm. Objetivo aleatorio dentro del margen de 20 mm, inicialmente separado más de 10 mm del robot (salvo fallback del muestreo). `terminated` si éxito; `truncated` si se alcanza el límite de pasos; ambos pueden coincidir.
@@ -15,3 +15,15 @@ Ejecutar `scripts/evaluate_joaco.py baseline --case reach` (5 tandas de 20 episo
 ## Riesgos y decisiones
 
 La recompensa densa no es shaping por potencial: es distancia absoluta más bono, mientras que el shaping de la referencia es r' = r + γΦ(s') − Φ(s). No se puede afirmar invariancia de política óptima para la recompensa vigente. Con γ=0,98 y terminaciones, una implementación de shaping exige tratar el potencial terminal y las truncaciones correctamente. La regla más reciente del equipo pide `make_env("reach")` sin cambios; se conserva esta versión para no invalidar la comparación y se deja la discrepancia para revisión del gate. El retorno denso puede favorecer episodios cortos y el control debe verificarse por éxito y video, no sólo por reward.
+
+
+## Resultados experimentales — 24/11/2026
+
+- Controlador manual: 97 % de éxito.
+- Política aleatoria: 21 % de éxito.
+- Manual superior a aleatorio en retorno: 93 % de pares.
+- Gate requerido: 95 %. No alcanzado.
+- Evaluación independiente: manual 96 %, SAC 98 %, SAC + HER 97,4 %.
+
+Se conserva la recompensa original para garantizar la
+comparabilidad entre algoritmos. Pendiente revisión grupal.

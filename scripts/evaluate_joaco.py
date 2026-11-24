@@ -102,7 +102,7 @@ def final_suite(args):
     try:
         if args.model:
             from stable_baselines3 import SAC, PPO, TD3
-            model = {'sac': SAC, 'ppo': PPO, 'td3': TD3}[args.algo].load(args.model, device='cpu')
+            model = {'sac': SAC, 'ppo': PPO, 'td3': TD3}[args.algo].load(args.model, env=env, device='cpu')
             policy = lambda env, obs: model.predict(obs, deterministic=True)[0]
         else:
             policy = baseline

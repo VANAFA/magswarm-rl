@@ -1,6 +1,6 @@
 # N2 — Juntar | revisión de tareas (Joaco)
 
-Estado: auditada; evaluación física con N=3 y N=5 pendiente. HER de Juntar pertenece a Nallib.
+Estado: auditada; evaluación en simulación con N=3 y N=5 completada. HER de Juntar pertenece a Nallib.
 
 Sea c el centroide de las posiciones y σ = sqrt(mean(||pᵢ−c||²)), en mm. El objetivo deseado es (gₓ,gᵧ,R), con radio R entre 16 y 24 mm; el alcanzado es (cₓ,cᵧ,2σ). El criterio vigente es ||c−g|| ≤ R/4 y 2σ ≤ R. La recompensa es −(||c−g|| + max(0,2σ−R)/2)/20 + 1[éxito]. No hay variante rala en `GatherTask` del snapshot recibido. No se modificó este código ni el controlador.
 
@@ -14,4 +14,18 @@ El protocolo guarda tanto `is_success` (para comparar con las corridas del equip
 
 ## Gate
 
-`python scripts/evaluate_joaco.py baseline --case gather3` y `--case gather5`: cada uno 5 tandas ×20, con random pareado, trazas y métricas. Resultados pendientes de ejecutar. Revisar videos y evidencia de éxito real. Para RL vs baseline usar checkpoints de otros integrantes y las mismas 100 semillas de evaluación final (ver guía). La tabla de comparación distingue el porcentaje oficial del porcentaje de todos dentro al final.
+`python scripts/evaluate_joaco.py baseline --case gather3` y `--case gather5`: cada uno 5 tandas ×20, con random pareado, trazas y métricas. Evaluaciones completadas. Revisar videos y evidencia de éxito real. Para RL vs baseline usar checkpoints de otros integrantes y las mismas 100 semillas de evaluación final (ver guía). La tabla de comparación distingue el porcentaje oficial del porcentaje de todos dentro al final.
+
+
+## Resultados experimentales — 24/11/2026
+
+| Métrica | N=3 | N=5 |
+|---|---:|---:|
+| Éxito manual | 34 % | 14 % |
+| Éxito aleatorio | 13 % | 13 % |
+| Robots dentro (manual) | 69,3 % | 63,8 % |
+| Manual superior a aleatorio en retorno | 53 % | 58 % |
+
+El gate del 95 % no fue alcanzado.
+Pendiente comparación con políticas RL y revisión grupal
+del criterio de éxito y de la recompensa.

@@ -11,4 +11,12 @@
 
 ## Estado del registro
 
-No hay corridas SAC de esta rama realizadas en este entorno de asistencia. El script guarda configuración efectiva, commit/dirty, semillas, tiempo y CSV, y checkpoints en `runs/`. Después de cada corrida añadir fecha, config, commit, seed, métricas y decisión al registro acumulativo de etapa 05. No inventar entradas de entrenamiento. No se cierra el gate sin resultados.
+- Diez entrenamientos completados: cinco SAC y cinco SAC + HER.
+- 100.000 pasos por entrenamiento.
+- 1.200 episodios de evaluación independiente completados.
+- Treinta checkpoints guardados y respaldados.
+- Diagnóstico de HER, semilla 0, completado.
+- Evidencias y análisis disponibles en `evidencias_joaco/`.
+- Comparación grupal con rliable, videos y evaluación de
+  robustez pendientes.
+- Gate de recompensas pendiente de revisión grupal.
