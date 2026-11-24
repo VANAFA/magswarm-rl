@@ -76,11 +76,11 @@ def main():
     p.add_argument('--device', default='cpu')
     args = p.parse_args()
     cfg = yaml.safe_load(args.config.read_text())
-    if cfg['task'] != 'reach' or cfg['algo'] not in ('sac', 'sac_her'):
-        p.error('Only SAC and SAC+HER in Reach are supported')
+    if cfg['task'] != 'reach' or cfg['algo'] not in ('sac', 'sac_her', 'sac_sparse'):
+        p.error('Only SAC, SAC+HER and SAC Sparse in Reach are supported')
     her = cfg['algo'] == 'sac_her'
-    if cfg.get('physics', {}) or cfg['env'] != ({'task_kwargs': {'sparse': True}} if her else {}):
-        p.error('Use the agreed nominal Reach environment (sparse only for HER)')
+    if cfg.get('physics', {}) or cfg['env'] != ({'task_kwargs': {'sparse': True}} if cfg['algo'] in ('sac_her', 'sac_sparse') else {}):
+        p.error('Use the agreed nominal Reach environment (sparse for HER and SAC Sparse)')
     seed = cfg['seed'] if args.seed is None else args.seed
     steps = cfg['total_timesteps'] if args.steps is None else args.steps
     n_envs = cfg['n_envs'] if args.n_envs is None else args.n_envs
