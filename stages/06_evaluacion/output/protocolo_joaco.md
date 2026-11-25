@@ -5,18 +5,17 @@
 - Evaluación final independiente: seeds 1000–1099, comunes para cada checkpoint y baseline, de acuerdo con la referencia de etapa 06. Esto resuelve la diferencia con `equipo.md` (20 episodios de monitoreo durante entrenamiento). No usar evaluación final para seleccionar hiperparámetros o mejor checkpoint. Comparar políticas usando el checkpoint medido a 100k, no elegir retrospectivamente por rendimiento en test.
 - Éxito de episodio: al menos un `info.is_success` (incluido reset si aplica). En las tareas nominales termina al éxito. Guardar distancia final o fracción dentro/centroide/spread, pasos hasta éxito (vacío si fallo), energía media (`info.energy`, proxy magnético y motor, no joules), suavidad media (Δa², primer comando respecto de cero), terminated/truncated.
 - Para cada seed del algoritmo conservar métricas individuales; no tratar 500 episodios del mismo conjunto de 5 políticas como 500 seeds independientes. En `rliable` Cipriano puede computar IQM e IC 95% estratificado sobre seeds de entrenamiento, separar tareas y N y usar una escala coherente de éxito. La referencia manual no se entrena; las cinco tandas son variabilidad de escenarios, no inicialización de redes. La comparación final pareada usa los mismos 100 escenarios para cada método.
-- No comparar retornos absolutos de SAC denso y SAC+HER ralo: distinta definición. Comparar éxito. El experimento cambia dos factores (recompensa y HER); no aisla el efecto de HER. Una ablación SAC ralo sin HER, acordada con el equipo y con mismas seeds y presupuesto, permitiría separar esos factores.
+- No comparar retornos absolutos de SAC denso y SAC+HER ralo: distinta definición. Comparar éxito. La comparación original cambia dos factores. Se completó SAC Sparse (ralo sin HER) con las mismas semillas, arquitectura, presupuesto e hiperparámetros comunes para separar el efecto de HER.
 - Para Juntar: comparar sólo políticas con mismo entorno, N y parámetros; si se evalúa otro N, reportar como generalización, no como resultado nominal.
-- `compare_joaco.py` genera tabla descriptiva por checkpoint contra baseline. La agregación rliable, figuras conjuntas y PPO propio son de otros roles; importar `evaluate` para evaluación de la política propia de Santiago. Evaluación fuera de distribución, gifs y análisis definitivo quedan pendientes de checkpoints reales.
+- `compare_joaco.py` genera tabla descriptiva por checkpoint contra baseline. La agregación rliable, figuras conjuntas y PPO propio son de otros roles; importar `evaluate` para evaluación de la política propia de Santiago. Se completaron la evaluación fuera de distribución de Llevar (fricción 0,28 y 0,42 frente a 0,35) y seis videos ilustrativos. Para comparaciones usar la misma física efectiva; el script `compare_joaco.py` aún no incorpora `physics_overrides` en su comprobación, por lo que no debe emplearse para comparar nominal contra OOD sin corregirlo.
 
-## Estado del registro
+## Estado del registro — 25/11/2026
 
-- Diez entrenamientos completados: cinco SAC y cinco SAC + HER.
-- 100.000 pasos por entrenamiento.
-- 1.200 episodios de evaluación independiente completados.
-- Treinta checkpoints guardados y respaldados.
-- Diagnóstico de HER, semilla 0, completado.
-- Evidencias y análisis disponibles en `evidencias_joaco/`.
-- Comparación grupal con rliable, videos y evaluación de
-  robustez pendientes.
-- Gate de recompensas pendiente de revisión grupal.
+- 15 entrenamientos de Llevar: SAC denso, SAC + HER, SAC Sparse; cinco semillas cada uno, 100.000 pasos por corrida.
+- Evaluaciones nominales independientes: 1.600 episodios de Llevar (15 políticas y manual), 100 adicionales del checkpoint de diagnóstico HER s0, 200 de Juntar manual (N=3 y N=5).
+- 3.200 episodios de robustez de Llevar, sin reentrenamiento; 45 checkpoints respaldados fuera de Git.
+- Seis videos ilustrativos, con JSON de procedencia. No constituyen evidencia estadística por sí solos.
+- Gate etapa 04 incumplido: Llevar 93 %, Juntar N=3 53 %, N=5 58 %. El ensayo del robot más lejano no justifica modificar el manual. Pendiente decisión grupal sobre el gate, shaping y criterio de éxito.
+- Baselines de Juntar disponibles en `joaco_baseline_gather_n3/` y `joaco_baseline_gather_n5/`: 37 % y 18 % de éxito. Comparación RL pendiente de checkpoints y configuración de Nallib. Verificar N, semillas, observación, dinámica y criterio de éxito antes de comparar.
+- Comparación oficial PPO/rliable pendiente del equipo. Las estadísticas exploratorias de SciPy con cinco semillas usan las tres observaciones centrales, no el IQM fraccional exacto de rliable.
+- El diff de commits 199bcb7 y 7d2f734 restringido a `src/`, `scripts/sac_joaco.py`, `configs/` mostró solo la nueva configuración y las validaciones de SAC Sparse. Los registros dirty=true limitan la reconstrucción exacta.

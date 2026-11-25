@@ -29,16 +29,16 @@ SAC y SAC + HER redujeron los pasos hasta el éxito aproximadamente 40 % y 54 %.
 
 ### Estadística exploratoria
 
-IQM (media recortada al 25 % con `scipy.stats.trim_mean`, que para cinco observaciones conserva las tres centrales). IC percentiles del 95 %, 50.000 réplicas, semilla bootstrap 42. En la evaluación independiente se remuestrean las cinco semillas de entrenamiento, manteniendo fijo el conjunto de 100 escenarios.
+Media recortada al 25 % con `scipy.stats.trim_mean` (cinco observaciones: conserva las tres centrales; no es el IQM fraccional exacto de rliable). IC percentiles del 95 %, 50.000 réplicas, semilla bootstrap 42. En la evaluación independiente se remuestrean las cinco semillas de entrenamiento, manteniendo fijo el conjunto de 100 escenarios.
 
-| Evaluación independiente | IQM (%) | IC 95 % condicionado a escenarios (%) |
+| Evaluación independiente | Media recortada (%) | IC 95 % condicionado a escenarios (%) |
 |---|---:|---:|
 | SAC | 98,33 | 96,00–99,67 |
 | SAC + HER | 97,33 | 95,33–99,33 |
 
 El manual es una sola política, no cinco entrenamientos: su éxito es 96 % (IC bootstrap por escenario: 92–99 %). Un bootstrap exploratorio de la diferencia de medias, remuestreando conjuntamente escenarios comunes y semillas de entrenamiento, dio SAC menos manual +2 pp (IC −2,2 a +6,8 pp) y HER menos manual +1,4 pp (IC −2,6 a +6,0 pp). Por tanto no se demostró superioridad estadística en éxito. Estos intervalos son aproximados con cinco semillas y no se ejecutaron mediante la biblioteca rliable.
 
-Para el protocolo periódico común de `equipo.md`, usando las cinco puntuaciones finales de cada configuración (para el manual, cinco tandas de escenarios), IQM e IC exploratorios: SAC 98,33 [91,67; 100], HER 98,33 [78,33; 100], manual 96,67 [95; 100]. La comparación oficial con PPO y rliable queda pendiente de integración con Cipriano. El perfil empírico adjunto muestra la fracción de políticas que alcanzan cada umbral de éxito en los 100 escenarios independientes; no es un perfil multitarea.
+Para el protocolo periódico común de `equipo.md`, usando las cinco puntuaciones finales de cada configuración (para el manual, cinco tandas de escenarios), media recortada e IC exploratorios: SAC 98,33 [91,67; 100], HER 98,33 [78,33; 100], manual 96,67 [95; 100]. La comparación oficial con PPO y rliable queda pendiente de integración con Cipriano. El perfil empírico adjunto muestra la fracción de políticas que alcanzan cada umbral de éxito en los 100 escenarios independientes; no es un perfil multitarea.
 
 ## Caso de estudio de diagnóstico: fluctuación de HER
 
@@ -71,3 +71,7 @@ Ambas configuraciones resolvieron Llevar con alta tasa de éxito y buena general
 ## Copia de trazabilidad en Git
 
 Los archivos de configuración, tiempos, metadatos y evaluaciones periódicas de `runs/` están también en `corridas/` junto a este documento. Nueve corridas registraron `dirty: true`; aunque el HEAD coincide, no se verificó el diff exacto de cada corrida. Los modelos no están incluidos en esta carpeta.
+
+## Actualización — 25/11/2026
+
+Este borrador conserva los resultados originales de los diez agentes. Las extensiones ya completadas se detallan en `joaco_ablacion_resultados.md` (cinco SAC Sparse, éxito independiente 74,4 % frente a 97,4 % de HER con recompensa rala) y `joaco_robustez_resultados.md` (fricción ±20 %). El benchmark CPU/GPU exploratorio se realizó posteriormente; no es necesario para la comparación principal. Los baselines independientes de Juntar obtuvieron 37 % (N=3) y 18 % (N=5), ambos con 100 escenarios; ver `tarea_N2.md` de etapa 04. Pendientes: comparación RL en Juntar, decisión grupal sobre gate y estadística oficial.

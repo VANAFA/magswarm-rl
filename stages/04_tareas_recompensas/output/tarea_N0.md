@@ -10,7 +10,7 @@ Estado: definición auditada en el snapshot del 21/11; evaluación en simulació
 
 ## Gate de etapa 04
 
-Ejecutar `scripts/evaluate_joaco.py baseline --case reach` (5 tandas de 20 episodios). El script guarda éxito, retorno, distancia final, pasos, energía, suavidad, comparación con acciones aleatorias sobre las mismas semillas, trazas y figura ilustrativa. Falta medir: porcentaje de éxito, retorno, porcentaje de pares en que baseline supera a aleatorio, revisión humana. No usar los números del reporte de física anterior como resultados nuevos.
+Ejecutar `scripts/evaluate_joaco.py baseline --case reach` (5 tandas de 20 episodios). El script guarda éxito, retorno, distancia final, pasos, energía, suavidad, comparación con acciones aleatorias sobre las mismas semillas, trazas y figura ilustrativa. Las métricas y pares ya fueron medidos; queda la revisión grupal del gate. No usar los números del reporte de física anterior como resultados nuevos.
 
 ## Riesgos y decisiones
 
@@ -23,7 +23,11 @@ La recompensa densa no es shaping por potencial: es distancia absoluta más bono
 - Política aleatoria: 21 % de éxito.
 - Manual superior a aleatorio en retorno: 93 % de pares.
 - Gate requerido: 95 %. No alcanzado.
-- Evaluación independiente: manual 96 %, SAC 98 %, SAC + HER 97,4 %.
+- Evaluación independiente: manual 96 %, SAC 98 %, SAC + HER 97,4 %, SAC Sparse 74,4 %.
 
 Se conserva la recompensa original para garantizar la
 comparabilidad entre algoritmos. Pendiente revisión grupal.
+
+## Cierre individual — 25/11/2026
+
+El gate permanece incumplido (93 % frente a 95 %). No se altera la recompensa ni el baseline para forzar su aprobación. La comparación original cambia recompensa y HER; el control adicional SAC Sparse permite aislar el uso de HER con recompensa rala. Ver `joaco_ablacion_resultados.md` en evidencias de etapa 06. Pendiente decisión grupal sobre el gate y shaping por potencial.

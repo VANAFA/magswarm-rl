@@ -29,3 +29,27 @@ El protocolo guarda tanto `is_success` (para comparar con las corridas del equip
 El gate del 95 % no fue alcanzado.
 Pendiente comparación con políticas RL y revisión grupal
 del criterio de éxito y de la recompensa.
+
+## Diagnóstico exploratorio — 25/11/2026
+
+Se ensayó en memoria la selección del robot más lejano (`argmax` en lugar de `argmin`), sin modificar el repositorio, sobre 100 escenarios por N (10000–10099). Éxito: 33 % (N=3) y 17 % (N=5); retorno medio −353,14 y −419,13; manual supera aleatorio en 64 % y 63 % de los pares. El gate sigue incumplido y la mejora de éxito no es clara respecto del original (34 % y 14 %). La salida de consola reportó fracción dentro de 33 % y 17 %, coincidente con éxito; sin CSV por episodio de esta prueba no es posible auditarlo. Se conserva el baseline original. No se afirma que el controlador sea la única causa del incumplimiento.
+
+## Evaluación independiente nominal — 25/11/2026
+
+Semillas 1000–1099, `make_env("gather", n_particles=N)`, sin cambios en física o recompensa.
+
+| Métrica | N=3 | N=5 |
+|---|---:|---:|
+| Episodios | 100 | 100 |
+| Éxito oficial (%) | 37 | 18 |
+| Todos dentro al final (%) | 37 | 18 |
+| Fracción media dentro (%) | 69,33 | 63,80 |
+| Retorno medio | −394,34 | −450,86 |
+| Pasos por episodio | 210,21 | 255,07 |
+| Pasos hasta éxito (solo éxitos) | 57,32 | 50,39 |
+| Distancia final centroide (mm) | 14,00 | 14,65 |
+| Dispersión final (mm) | 18,00 | 22,63 |
+| Indicador energético medio | 0,831 | 0,878 |
+| Variación media de acciones | 0,303 | 0,362 |
+
+Los 200 registros individuales confirman coincidencia entre éxito oficial y todos dentro al final. El contraejemplo geométrico anterior sigue siendo válido; no se observó en estas evaluaciones. Energía es un proxy y la variación de acciones es Δa² media, no una medida directa de consumo o suavidad física. Datos en `stages/06_evaluacion/output/joaco_baseline_gather_n3/` y `joaco_baseline_gather_n5/`. Metadatos: commit `53e44b7c72e03b97714c4880ea141fc559736159`, dirty=true; estado exacto no reconstruido. Pendiente recibir checkpoints y configuración de Nallib, comparar en condiciones compatibles y resolver el gate con el equipo.
