@@ -98,7 +98,10 @@ def final_suite(args):
         env_kwargs['n_particles'] = args.n
     if cfg and cfg['task'] != args.task:
         raise ValueError('Task must match the checkpoint config')
-    env = make_env(args.task, physics=PhysicsParams(**(cfg.get('physics', {}) if cfg else {})), **env_kwargs)
+    physics_kwargs = dict(cfg.get('physics', {})) if cfg else {}
+    if args.friction is not None:
+        physics_kwargs['friction'] = args.friction
+    env = make_env(args.task, physics=PhysicsParams(**physics_kwargs), **env_kwargs)
     try:
         if args.model:
             from stable_baselines3 import SAC, PPO, TD3
@@ -114,7 +117,7 @@ def final_suite(args):
         write_csv(target / 'summary.csv', [summarize(rows, 0 if not args.model else args.steps)], CURVE_FIELDS)
         (target / 'metadata.json').write_text(json.dumps({**provenance(), 'task': args.task, 'n_particles': env.n_particles,
             'seeds': FINAL_SEEDS, 'model': str(args.model) if args.model else None,
-            'algorithm': args.algo if args.model else 'baseline', 'config': cfg, 'env_overrides': env_kwargs}, indent=2))
+            'algorithm': args.algo if args.model else 'baseline', 'config': cfg, 'env_overrides': env_kwargs, 'physics_overrides': physics_kwargs}, indent=2))
         print(summarize(rows, 0 if not args.model else args.steps))
     finally:
         env.close()
@@ -129,6 +132,7 @@ def main():
     f = sub.add_parser('final')
     f.add_argument('--task', choices=['reach', 'gather'], required=True)
     f.add_argument('--n', type=int)
+    f.add_argument('--friction', type=float, default=None)
     f.add_argument('--model', type=Path)
     f.add_argument('--algo', choices=['sac', 'ppo', 'td3'], default='sac')
     f.add_argument('--config', type=Path)

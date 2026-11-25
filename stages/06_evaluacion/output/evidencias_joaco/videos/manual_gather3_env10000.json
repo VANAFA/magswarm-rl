@@ -1,0 +1,22 @@
+{
+  "controller": "manual_gather3",
+  "task": "gather",
+  "n_particles": 3,
+  "environment_seed": 10000,
+  "training_seed": null,
+  "model": null,
+  "steps": 300,
+  "success": false,
+  "success_step": null,
+  "return": -751.8553101917056,
+  "terminated": false,
+  "truncated": true,
+  "fps": 20.0,
+  "frames": 301,
+  "simulated_seconds": 15.0,
+  "render_options": {
+    "style": "dark",
+    "show_goal": true,
+    "show_field_lines": false
+  }
+}

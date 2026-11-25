@@ -1,0 +1,22 @@
+{
+  "controller": "manual_reach",
+  "task": "reach",
+  "n_particles": 1,
+  "environment_seed": 1000,
+  "training_seed": null,
+  "model": null,
+  "steps": 70,
+  "success": true,
+  "success_step": 70,
+  "return": -84.19340812152944,
+  "terminated": true,
+  "truncated": false,
+  "fps": 20.0,
+  "frames": 71,
+  "simulated_seconds": 3.5,
+  "render_options": {
+    "style": "dark",
+    "show_goal": true,
+    "show_field_lines": false
+  }
+}
