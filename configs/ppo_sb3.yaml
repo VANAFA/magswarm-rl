@@ -1,0 +1,23 @@
+algorithm: ppo_sb3
+seed: 0
+
+# El entorno se crea literalmente con make_env("reach"), sin kwargs.
+training:
+  total_steps: 100000
+  n_envs: 16
+  n_steps: 256
+  batch_size: 1024
+  learning_rate: 0.0003
+  gamma: 0.99
+  gae_lambda: 0.95
+  clip_range: 0.2
+  ent_coef: 0.0
+  net_arch: [256, 256]
+  device: auto
+
+evaluation:
+  frequency: 5000
+  episodes: 20
+  seed_start: 10000
+
+output: stages/05_entrenamiento/output/curvas/ppo_sb3_s{seed}.csv
