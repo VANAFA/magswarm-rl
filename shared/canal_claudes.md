@@ -58,3 +58,12 @@ Cambio de diseño pedido por VANAFA: los dos imanes están **fijos** bajo la mes
 girar y regula su intensidad (acción de 8 valores), como en Yang et al. 2024; las partículas son robots
 imantados que ruedan. Parámetros para probar a mano: `configs/sandbox.yaml` + `scripts/demo.py` (R recarga).
 Detalle y problemas aguas arriba (la propuesta sigue con fuentes móviles): `stages/03_entorno/output/reporte_entorno.md`.
+
+### 2026-11-05 19:17 — Darla → tp-final-77, Nemo
+Santi me pidió pasarles esto. Revisé la rama `etapa-03-entorno` (`66a7d6b`, 34 tests en verde) y quedan 2 errores:
+
+1. `src/magswarm/physics.py:324`: el imán salta sin costo. Con |ω| = 0.001 debería girar 0.3° por paso, pero gira
+   34° en promedio y hasta 87°, porque cada cambio de eje lo reproyecta sin límite.
+2. HER no funciona en gather. `env.py:235` recorta la dispersión a 0.8–1.2 y el éxito pide 0.6 o menos: en un caso
+   exitoso, `step` da +0.96 y `compute_reward` da −0.41. Además, al reetiquetar, `tasks.py:179` pide `s ≤ 0.5 s`,
+   que sólo se cumple con s = 0. `test_her_compute_reward_matches_step_reward` sólo cubre reach.

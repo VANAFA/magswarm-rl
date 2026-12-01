@@ -7,7 +7,7 @@ name = "magswarm"
 version = "0.1.0"
 description = "MagSwarm-RL: the magnetic microrobot swarm of Yang et al. (Device 2024) as a Gymnasium env"
 requires-python = ">=3.11"
-dependencies = ["gymnasium>=1.0", "numpy>=1.26", "pygame>=2.5", "pyyaml>=6", "mujoco>=3.2", "numba>=0.59"]
+dependencies = ["gymnasium>=1.0", "numpy>=1.26", "pygame>=2.5", "pyyaml>=6", "mujoco>=3.2", "numba>=0.59", "scipy>=1.10"]
 
 [project.optional-dependencies]
 dev = ["pytest", "matplotlib", "imageio", "magpylib>=5"]
