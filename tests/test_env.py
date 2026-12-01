@@ -117,7 +117,7 @@ def test_rgb_array_render():
 
 def test_sandbox_yaml_builds_the_env():
     """configs/sandbox.yaml (the hand-testing knobs) stays in sync with PhysicsParams."""
-    cfg = yaml.safe_load((Path(__file__).parent.parent / "configs" / "sandbox.yaml").read_text())
+    cfg = yaml.safe_load((Path(__file__).parent.parent / "configs" / "sandbox.yaml").read_text(encoding="utf-8"))
     scene = cfg["scene"]
     phys = PhysicsParams(**cfg["physics"])
     assert phys == PhysicsParams(), "sandbox.yaml defaults drifted from PhysicsParams"

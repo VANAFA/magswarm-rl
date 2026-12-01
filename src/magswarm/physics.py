@@ -15,7 +15,8 @@ Field model and geometry fit: ``field.py``. The motor ramp and the x/y stage spe
 
 Robots. Cuboids of 300 x 300 x 600 um, 0.1 mg, epoxy with 20 vol% NdFeB, magnetised at 0.7 T with the moment
 at 0, 45 or 90 deg from the long axis (HT, SC, FF assemblies). Moment from the magnetisation curves of
-Fig. S1: remanence ~10 emu/g (1000 nA m^2 per robot) plus an induced part ~5 emu/g per kOe along the field.
+Fig. 1C and S1: remanence 10.68 emu/g (1068 nA m^2 per robot) plus an induced part ~5 emu/g per kOe along the
+field.
 They are rigid bodies in MuJoCo with inertia, gravity and dry friction on the table (the paper's
 workspace is dry; its explanations of pivoting, throwing and the 7 Hz limit of orbital dragging all rest on
 centrifugal force, so inertia is not optional). Magnetic forces and torques are added every few MuJoCo steps:
@@ -60,20 +61,22 @@ class PhysicsParams:
     """Rim around the workspace, mm (assumption)."""
 
     # --- actuator: geometry and field (field.py) ---
-    rig_radius: float = 29.5
-    """Shaft to each block centre, mm (fit: B_max and its gradient against the gap, Fig. S19; the field
-    profile at 42 mm, Fig. S4 and S6; |B| peaking on the ~28 mm orbit at 13 mm, Fig. S23). Fig. S20 draws
-    ~39 mm: with the blocks there the field fits S4/S6 better, but the swarm orbits over the magnets (~38 mm)
-    instead of at 27.5-30 mm."""
-    magnet_size: Tuple[float, float, float] = (25.15, 24.7, 31.7)
-    """Block size along the bar, across it and vertical, mm (same fit)."""
-    magnet_polarization: float = 1457.0
-    """Block polarisation, mT (same fit; N52 NdFeB reaches ~1.45-1.48 T)."""
-    gap_range: Tuple[float, float] = (11.0, 42.0)
-    """Magnet-to-workspace distance, mm. Fig. S19 covers 13-42 mm; 11 mm gives the system's maximum B_max of
+    rig_radius: float = 34.8
+    """Shaft to each block centre, mm. Least-squares fit to every field measurement of the paper at once: the
+    B_max profiles of Fig. 5A at the 13 and 42 mm gaps (digitised, 0-90 mm from the shaft), the Bx and Bz profiles
+    of Fig. S4 and B_max against the gap of Fig. S19 (cost 0.26; the 20/11 geometry, blocks of 25 mm at 29.5 mm,
+    scored 3.9 and fell off ~40 mm out, where Fig. 5A still reads 230 mT). Fig. S20 draws ~40 mm. The swarm
+    orbits inside this radius (22-26 mm at 1-2.5 Hz) because it lags behind the magnet."""
+    magnet_size: Tuple[float, float, float] = (43.6, 20.0, 21.8)
+    """Block size along the bar, across it and vertical, mm (same fit; the length along the bar is what the
+    profiles fix, the other two trade off against the polarisation)."""
+    magnet_polarization: float = 1338.0
+    """Block polarisation, mT (same fit; N42 NdFeB)."""
+    gap_range: Tuple[float, float] = (9.6, 42.0)
+    """Magnet-to-workspace distance, mm. Fig. S19 covers 13-42 mm; 9.6 mm gives the system's maximum B_max of
     0.35 T ("The maximum magnetic rotational frequency and Bmax of the magnetic field system were measured to be
     15 Hz and 0.35 T", Methods)."""
-    gap_offset: float = 3.5
+    gap_offset: float = 4.2
     """mm by which the magnets' faces sit closer to the robots than the distance of Fig. S19 says (fit: the
     paper does not say where that distance is measured from)."""
 
@@ -86,11 +89,12 @@ class PhysicsParams:
     """mm/s per axis (assumption; the paper moves a raft at 17.8 mm/s)."""
     stage_accel_xy: float = 200.0
     """mm/s^2 per axis (assumption)."""
-    stage_speed_z: float = 30.0
-    """mm/s. Not in the paper, but Fig. S22 bounds it: the swarm goes from spinning to an orbit of ~21 mm in
-    ~0.4 s, which needs the magnets ~25-30 mm closer in under a second (5 mm/s would take 6 s)."""
-    stage_accel_z: float = 300.0
-    """mm/s^2 (assumption, same reading of Fig. S22)."""
+    stage_speed_z: float = 90.0
+    """mm/s. Not in the paper, but Fig. S22 and Video S5 bound it: the swarm goes from spinning to orbiting in
+    ~0.4 s and, with the magnets back down, merges at the centre in ~1.3 s; the hand on the stage covers the 29 mm
+    between the 42 and 13 mm gaps in about a third of a second (30 mm/s split the swarm only after ~1 s)."""
+    stage_accel_z: float = 900.0
+    """mm/s^2: full speed in 0.1 s (assumption, same reading of Fig. S22)."""
 
     # --- robots (Methods, Fig. S1) ---
     robot_size: Tuple[float, float, float] = (0.6, 0.3, 0.3)
@@ -103,21 +107,28 @@ class PhysicsParams:
     """Induced moment per mT along the field, nA m^2/mT: ~5 emu/g per kOe x 0.1 mg (Fig. S1, low field)."""
     magnetization_angle: float = 0.0
     """Default angle (deg) between the moment and the long axis: 0 HT, 45 SC, 90 FF."""
-    pole_grid: Tuple[int, int] = (3, 1)
+    pole_grid: Tuple[int, int] = (2, 1)
     """Robot-robot interactions: each robot's moment is spread over point dipoles at the centres of a grid of
-    ``(along the long axis, across)`` cells. Default ``(3, 1)``: three cells along the axis; ``(4, 2)`` (cubes of
-    150 um) gives the same pivoting heights and walking speeds within ~20 % and runs ~3x slower."""
+    ``(along the long axis, across)`` cells. Default ``(2, 1)``: two 300 um cubes. Against a uniformly magnetised
+    prism (a 20 x 10 x 10 dipole grid), the contact forces of the three assemblies (HT end to end, FF face to face,
+    SC slipped) and the repulsion of two HT side by side come within 17 %. Cells must be cubes: ``(3, 1)`` doubled
+    the HT bond and halved the HT repulsion; ``(4, 2)`` (cubes of 150 um) is within 7 % and costs 16x the pairs."""
     interaction_cutoff: float = 3.0
     """mm; robot-robot dipole forces beyond this are dropped (~1/r^4)."""
 
     # --- contact ---
-    friction: float = 0.35
-    """Sliding friction, robot-table and robot-robot. Calibrated with ``scripts/paper_check.py`` on what
-    depends on it most: the orbit radius against the frequency (Fig. S23) and its loss above 7 Hz, the pivoting
-    heights and walking speeds 3 cm off the centre (Fig. 2H, 2J), and 14-robot assemblies spinning flat and
-    whole at the centre (Fig. 2D). Lower values make long HT/SC assemblies break up and lift at the centre and
-    let single robots slide in the static weak field; higher ones keep a centred swarm from splitting when the
-    magnets come up (Fig. 5A)."""
+    friction: float = 0.40
+    """Sliding friction, robot-table. Calibrated with ``scripts/paper_check.py`` (sweep 0.25-0.45): below ~0.35
+    assemblies 3 cm off the centre slide instead of pivoting and walking (Fig. 2H, 2J) and robots slide in the
+    static weak field; above ~0.45 the swarm, pressed on the table by the 13 mm field, no longer keeps up with the
+    magnets at 4-6 Hz (Fig. S23)."""
+    friction_robot: Optional[float] = 0.25
+    """Sliding friction between two robots, at the joints of an assembly (``None`` = ``friction``). The paper:
+    robots "assemble and disassemble based on competition between magnetic attraction and friction applied to the
+    joints of assembled robots"; a joint is pressed by ~25-45 uN of magnetic attraction, so this sets when an
+    assembly breaks. Calibrated (sweep 0.15-0.30): 0.15 broke a spinning FF swarm of 200 into ~28 pieces (paper 5,
+    Fig. 4D) and 0.30 left a third of the swarm behind the orbit at 2.5-6 Hz; 0.25 gives Nmax 14 for HT
+    (Fig. S7)."""
     rotational_damping: float = 100.0
     """nN mm s: dissipation of the robots' rotation. The magnetic torque is ~1700x the gravity torque, so an
     undamped robot rings at ~2 kHz; real robots, pressed on the dry workspace, lose that energy in a few
@@ -375,8 +386,11 @@ def _world_xml(params: PhysicsParams, n: int) -> str:
     L, h = params.table_size, params.wall_height
     lx, ly, lz = (0.5 * v for v in params.robot_size)
     t = 4 * params.sim_dt  # contact time constant: as stiff as the step allows
+    mu_rr = params.friction if params.friction_robot is None else params.friction_robot
+    # the workspace has priority over the robots: robot-table contacts take its friction, robot-robot ones mu_rr
+    surface = f'priority="1" friction="{params.friction} 0.005 0.0001"'
     walls = "".join(
-        f'<geom type="box" pos="{x} {y} {h / 2}" size="{sx} {sy} {h / 2}"/>'
+        f'<geom type="box" pos="{x} {y} {h / 2}" size="{sx} {sy} {h / 2}" {surface}/>'
         for x, y, sx, sy in ((L / 2, -1, L / 2 + 2, 1), (L / 2, L + 1, L / 2 + 2, 1),
                              (-1, L / 2, 1, L / 2 + 2), (L + 1, L / 2, 1, L / 2 + 2)))
     # slide joints (undamped: translation keeps its inertia) + a damped ball joint for the rotation
@@ -388,9 +402,9 @@ def _world_xml(params: PhysicsParams, n: int) -> str:
     return f"""
 <mujoco>
   <option timestep="{params.sim_dt}" gravity="0 0 {-params.gravity}" integrator="implicitfast" cone="pyramidal"/>
-  <default><geom friction="{params.friction} 0.005 0.0001" solref="{t} 1" condim="3"/></default>
+  <default><geom friction="{mu_rr} 0.005 0.0001" solref="{t} 1" condim="3"/></default>
   <worldbody>
-    <geom name="table" type="plane" pos="{L / 2} {L / 2} 0" size="{L / 2 + 2} {L / 2 + 2} 1"/>
+    <geom name="table" type="plane" pos="{L / 2} {L / 2} 0" size="{L / 2 + 2} {L / 2 + 2} 1" {surface}/>
     {walls}
     {robots}
   </worldbody>

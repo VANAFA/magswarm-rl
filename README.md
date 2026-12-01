@@ -21,6 +21,16 @@ python3.12 -m venv .venv && .venv/bin/pip install -e ".[dev,rl]"
 SDL_VIDEODRIVER=dummy .venv/bin/python -m pytest -q                                     # tests
 ```
 
+En Windows (PowerShell), con GPU NVIDIA conviene instalar antes torch con CUDA desde el índice de PyTorch:
+
+```powershell
+py -3.12 -m venv .venv; .venv\Scripts\python -m pip install torch --index-url https://download.pytorch.org/whl/cu132
+.venv\Scripts\python -m pip install -e ".[dev,rl]"
+.venv\Scripts\python scripts\demo.py
+$env:SDL_VIDEODRIVER='dummy'; .venv\Scripts\python -m pytest -q
+$env:PYTHONUTF8='1'; .venv\Scripts\python scripts\paper_check.py   # compara el simulador con el paper (~5 min)
+```
+
 ## Organización
 
 El repo sigue la Interpretable Context Methodology (ICM): cada etapa del proyecto es una carpeta numerada

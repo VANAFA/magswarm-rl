@@ -41,23 +41,22 @@ def test_field_jacobian_is_the_derivative():
 
 
 def test_field_against_the_paper():
-    """Fig. S19: B_max 260 / 150 / 30 mT at 13 / 20 / 42 mm (the fit is 9% high at 13 mm, see the report) and
-    its gradient 7 / 2.3 / 0.15 T/m; Methods: 0.35 T at the closest gap. Fig. S4 (far): horizontal ~22 mT at the
-    shaft, ~30 mT vertical 35 mm out. Fig. S23: the robots orbit ~28 mm from the shaft, where |B| peaks at the
-    13 mm gap."""
+    """Fig. S19: B_max 260 / 150 / 30 mT at 13 / 20 / 42 mm; Methods: 0.35 T at the closest gap. Fig. 5A (digitised):
+    the whole B_max profile at the gaps of orbital dragging (13 mm) and spinning (42 mm). Fig. S4 (far): horizontal
+    ~22 mT at the shaft, ~30 mT vertical 35 mm out. (The S19 gradients are left out: at 13 mm the paper's 7 T/m does
+    not follow from its own Fig. 5A, which gives ~3.5 T/m from the shaft to the peak.)"""
     assert 250 < b_max(13.0, P) < 300 and 130 < b_max(20.0, P) < 165 and 26 < b_max(42.0, P) < 34
     assert 330 < b_max(P.gap_range[0], P) < 370
-    r = np.linspace(0, 60, 601)
-    for gap, grad in ((13.0, 7.0), (20.0, 2.3), (42.0, 0.15)):
-        mag = np.linalg.norm(field_at(C + np.c_[r, 0 * r], Rig(C.copy(), gap), P)[0], axis=1)
-        k = np.argmax(mag)
-        assert 0.7 * grad < (mag[k] - mag[0]) / r[k] < 1.3 * grad  # mT/mm = T/m
+    phi = np.linspace(0.0, np.pi, 37)
+    fig5a = {13.0: {0: 120, 10: 175, 20: 235, 30: 255, 40: 260, 50: 230, 60: 133},
+             42.0: {0: 24.8, 20: 26.5, 40: 31.0, 60: 23.0, 80: 12.4}}
+    for gap, points in fig5a.items():
+        for r, ref in points.items():
+            b, _ = field_at(C + r * np.c_[np.cos(phi), np.sin(phi)], Rig(C.copy(), gap), P)
+            assert abs(np.linalg.norm(b, axis=1).max() / ref - 1) < 0.15, (gap, r)
     rig = Rig(C.copy(), 42.0)
     b, _ = field_at(np.array([C, C + [35.0, 0]]), rig, P)
     assert 18 < np.hypot(*b[0, :2]) < 30 and abs(b[0, 2]) < 1e-6 and 25 < abs(b[1, 2]) < 35
-    r = np.linspace(0, 60, 241)
-    b, _ = field_at(C + np.c_[r, 0 * r], Rig(C.copy(), 13.0), P)
-    assert 25 < r[np.argmax(np.linalg.norm(b, axis=1))] < 31
 
 
 # ---- actuator ---------------------------------------------------------------------------------------
@@ -142,27 +141,55 @@ def test_robot_robot_forces_cancel_and_head_to_tail_attracts():
     assert f[0, 0] > 0 > f[1, 0]
 
 
+@pytest.mark.parametrize("case, offset, alpha_deg, axis, reference", [
+    ("HT end to end", (0.6, 0.0), 0.0, 0, -27900.0),
+    ("FF face to face", (0.0, 0.3), 90.0, 1, -46600.0),
+    ("SC slipped by one width", (0.3, 0.3), 45.0, 1, -15550.0),
+    ("HT side by side (repel)", (0.0, 0.3), 0.0, 1, 17800.0),
+])
+def test_robot_robot_bonds_match_a_uniformly_magnetised_prism(case, offset, alpha_deg, axis, reference):
+    """The bonds that make the paper's assemblies (HT end to end, FF face to face, SC slipped; Fig. 1E, S2), and the
+    side-by-side repulsion that keeps HT chains apart (Fig. 4B), against a uniformly magnetised 0.6 x 0.3 x 0.3 mm
+    prism (point dipoles on a 20 x 10 x 10 grid, converged to ~1 %): force in nN on the second robot, touching the
+    first. Within 20 %; the former 3 x 1 grid doubled the HT bond and halved the HT repulsion."""
+    rig = Rig(np.array([500.0, 500.0]), 42.0)  # magnets far away: only the robots act on each other
+    pair = np.array([[60.0, 60.0, 0.15], [60.0 + offset[0], 60.0 + offset[1], 0.15]])
+    f, _, _, _ = _wrench(pair, np.stack([np.eye(3)] * 2), np.deg2rad([alpha_deg] * 2), rig, cutoff=3.0)
+    assert abs(f[1, axis] / reference - 1.0) < 0.2, f"{case}: {f[1, axis]:.0f} nN vs {reference:.0f} nN"
+
+
 # ---- behaviour against the paper (MuJoCo world) -----------------------------------------------------
 
 
 def _orbit(freq, n=4, seconds=2.0):
+    """Robots dropped on the orbit at the 13 mm gap: fraction turning round the shaft with the magnets during the
+    last 0.5 s (within 25 % of the field's frequency, more than 15 mm out), and their mean radius."""
     p = PhysicsParams(motor_accel=50.0)
     w = World(p, n)
     rng = np.random.default_rng(1)
     rig = Rig(C.copy(), 13.0)
     rig.cmd[0] = freq
-    w.reset(C + [28.0, 0.0] + rng.uniform(-2, 2, (n, 2)), rng.uniform(0, np.pi, n), 90.0, rig)
-    w.step(duration=seconds)
-    near = np.min(np.linalg.norm(w.pos[:, None] - magnet_centres(w.rig, p)[None], axis=-1), axis=1) < 15
-    return near.mean(), np.linalg.norm(w.pos - C, axis=1)[near].mean() if near.any() else np.nan, w
+    w.reset(C + [25.0, 0.0] + rng.uniform(-2, 2, (n, 2)), rng.uniform(0, np.pi, n), 90.0, rig)
+    w.step(duration=seconds - 0.5)
+    ang, rad = [], []
+    for _ in range(50):
+        w.step(duration=0.01)
+        d = w.pos - C
+        ang.append(np.arctan2(d[:, 1], d[:, 0]))
+        rad.append(np.linalg.norm(d, axis=1))
+    rate = -(np.unwrap(np.array(ang), axis=0)[-1] - ang[0]) / 0.49 / (2 * np.pi)  # clockwise turns per second
+    rad = np.array(rad).mean(axis=0)
+    follow = (np.abs(rate - freq) < 0.25 * freq) & (rad > 15.0)
+    return follow.mean(), rad[follow].mean() if follow.any() else np.nan, w
 
 
 def test_orbital_dragging_follows_slow_and_is_lost_fast():
-    """Fig. S23: at 260 mT the swarm follows the magnets on an orbit of ~27.5 mm at 1 Hz; above 7 Hz it is lost."""
+    """Fig. S22, S23: at 260 mT the swarm follows the magnets round an orbit of 22-28 mm (S22 shows ~22 mm, S23
+    27.5 mm at 1 Hz; it lags behind the magnets, whose centres are further out); "Above 7 Hz ... uncontrollable"."""
     follow, radius, w = _orbit(1.0)
-    assert follow == 1.0 and 26.0 < radius < 30.0
+    assert follow == 1.0 and 22.0 < radius < 30.0
     assert np.all(w.pos3[:, 2] < 1.0)  # dragged along the workspace, not thrown
-    follow, _, _ = _orbit(12.0)
+    follow, _, _ = _orbit(9.0)
     assert follow < 0.5
 
 

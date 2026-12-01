@@ -1,6 +1,6 @@
 # Reporte de la etapa 03 — Entorno
 
-Borrador hecho con asistencia de IA (ver `shared/declaracion_ia.md`). Última actualización: 2026-11-20.
+Borrador hecho con asistencia de IA (ver `shared/declaracion_ia.md`). Última actualización: 2026-12-01.
 Pendiente del review gate.
 
 ## Historia de los pedidos del equipo
@@ -24,10 +24,16 @@ Pendiente del review gate.
    débil. Con la calibración del 12/11, un robot a 65 mm del eje se deslizaba 48 mm en 2 s con el motor parado,
    algo que el paper no muestra: ahí los robots giran en el lugar (Fig. S6, 0.15 T/m). Se escribió
    `scripts/paper_check.py`, que mide en el simulador cada número del paper reproducible en una mesa plana, y
-   se recalibró contra él (abajo).
+   se recalibró contra él.
+5. **2026-12-01.** "Revisá el simulador: tiene que comportarse igual que el paper, para que los modelos tomen
+   las mismas decisiones con los mismos resultados que saldrían del experimento real." Además del texto y el SI
+   se bajaron los videos del paper (S1, S3, S4, S5 y S7), se midieron cuadro a cuadro y se digitalizó la Fig. 5A.
+   Se corrigieron las fuerzas entre robots y se recalibraron la geometría del campo y las fricciones (sección
+   "Revisión del 2026-12-01").
 
-Fuentes: PDF del artículo (descargado de Cell Press, acceso abierto CC BY-NC; no está en el repo) y material
-suplementario (`ars.els-cdn.com/content/image/1-s2.0-S2666998624005830-mmc1.pdf`, Fig. S1–S27).
+Fuentes: PDF del artículo (Cell Press, acceso abierto CC BY-NC; copia local en `Cell Press_20261119/`, fuera
+de git), material suplementario y videos (`ars.els-cdn.com/content/image/1-s2.0-S2666998624005830-mmc1.pdf`
+a `-mmc8.mp4`).
 
 ## Qué se implementó
 
@@ -40,6 +46,7 @@ suplementario (`ars.els-cdn.com/content/image/1-s2.0-S2666998624005830-mmc1.pdf`
 | `render.py` | Render pygame (`human` y `rgb_array`), estilos "dark" y "paper" |
 | `baselines.py` | Baselines por arrastre orbital |
 | `scripts/demo.py` | Ventana interactiva: teclado, baseline o acciones aleatorias |
+| `scripts/paper_check.py` | Mide en el simulador los números y comportamientos del paper (abajo) |
 
 Unidades: mm, mg, s, mT. Fuerza en nN y torque en nN·mm.
 
@@ -56,89 +63,191 @@ manipulation of the magnetic field").
 | Acción | Consigna | Límite | Fuente |
 |---|---|---|---|
 | a₀ | frecuencia del motor: −1 = parado, +1 = 15 Hz, horario | rampa de 15 Hz/s | 15 Hz y sentido: paper. Rampa: supuesto |
-| a₁, a₂ | velocidad del stage en x e y | 20 mm/s y 200 mm/s² por eje | supuesto (la balsa va a 17.8 mm/s, Fig. 4G) |
-| a₃ | acercamiento en z (+ = campo más fuerte) | 30 mm/s y 300 mm/s², de 11 a 42 mm | rango: Fig. S19 (13–42) y 0.35 T del sistema (Methods). Velocidad: acotada por la Fig. S22, que pasa de girar a orbitar en ~0.4 s |
+| a₁, a₂ | velocidad del stage en x e y | 20 mm/s y 200 mm/s² por eje | supuesto. En el Video S5 el operador lleva el enjambre ~140 mm en ~11 s (~12 mm/s); la balsa va a 17.8 mm/s (Fig. 4G) |
+| a₃ | acercamiento en z (+ = campo más fuerte) | 90 mm/s y 900 mm/s², de 9.6 a 42 mm | rango: Fig. S19 (13–42) y 0.35 T del sistema (Methods). Velocidad: Fig. S22 y Video S5, pasa de girar a orbitar en ~0.4 s |
 
 `control_dt` = 50 ms. Hay que fijarlo al período real del controlador.
 
 ## El campo (`field.py`)
 
 Cada imán es un bloque uniformemente polarizado, con la fórmula de Magpylib, la herramienta del paper
-(Fig. S20). Coincide con Magpylib a 10⁻⁹. La geometría no está en el texto; se ajustó por cuadrados mínimos a la
-vez a B_max y su gradiente contra el gap (Fig. S19), al perfil de Bx y Bz a 42 mm (Fig. S4), al perfil de B_max
-del giro (Fig. S6) y a que |B| tenga su máximo sobre la órbita de ~28 mm a 13 mm (Fig. S23):
+(Fig. S20). Coincide con Magpylib a 10⁻⁹. El paper no da medidas: la geometría se ajustó por cuadrados mínimos a
+todas sus mediciones de campo a la vez. Son el perfil de B_max de la Fig. 5A a 13 y 42 mm (digitalizado, de 0 a
+90 mm del eje), los perfiles de Bx y Bz de la Fig. S4 y B_max contra el gap de la Fig. S19:
 
-- bloques de 25.2 × 24.7 × 31.7 mm, centros a 29.5 mm del eje, J = 1.457 T (NdFeB N52);
-- `gap_offset` = 3.5 mm: las caras están 3.5 mm más cerca de los robots que la "distancia entre la mesa y los
+- bloques de 43.6 × 20.0 × 21.8 mm (a lo largo de la barra, a lo ancho, alto), centros a 34.8 mm del eje,
+  J = 1.338 T (NdFeB N42). El largo a lo largo de la barra y la distancia al eje son lo que los perfiles fijan;
+  las otras dos medidas se compensan con J;
+- `gap_offset` = 4.2 mm: las caras están 4.2 mm más cerca de los robots que la "distancia entre la mesa y los
   imanes" de la Fig. S19. El paper no dice desde dónde la mide.
 
-| Gap (mm) | 13 | 16 | 20 | 27 | 38 | 42 |
+| Fig. 5A, gap 13 mm: distancia al eje (mm) | 0 | 10 | 20 | 30 | 40 | 50 | 60 |
+|---|---|---|---|---|---|---|---|
+| B_max paper (mT) | 120 | 175 | 235 | 255 | 260 | 230 | 133 |
+| B_max modelo | 121 | 172 | 243 | 256 | 253 | 231 | 140 |
+| Geometría del 20/11 | 117 | 157 | 254 | 283 | 232 | 117 | 52 |
+
+| Fig. 5A, gap 42 mm: distancia al eje (mm) | 0 | 20 | 40 | 60 | 80 |
+|---|---|---|---|---|---|
+| B_max paper (mT) | 24.8 | 26.5 | 31.0 | 23.0 | 12.4 |
+| B_max modelo | 25.3 | 28.9 | 29.8 | 21.4 | 11.1 |
+
+| Fig. S19, gap (mm) | 13 | 16 | 20 | 27 | 38 | 42 |
 |---|---|---|---|---|---|---|
 | B_max paper (mT) | 260 | 200 | 150 | 100 | 50 | 30 |
-| B_max modelo | 284 | 212 | 146 | 82 | 38 | 29 |
-| Gradiente paper (T/m) | 7 | 3.6 | 2.3 | 1.2 | 0.45 | 0.15 |
-| Gradiente modelo | 5.8 | 3.8 | 2.2 | 0.83 | 0.22 | 0.14 |
-| Gradiente con el ajuste del 12/11 | 3.4 | 2.3 | 1.4 | 0.57 | 0.17 | 0.12 |
+| B_max modelo | 256 | 195 | 139 | 81 | 39 | 31 |
 
-- **El gradiente era la mitad del paper** con el ajuste del 12/11, que sólo miraba B_max. Ahora coincide
-  dentro del 20 % salvo a 27–38 mm.
-- **Fig. S20 dibuja los centros a ~39 mm.** Con los bloques ahí el ajuste de S4/S6 es mejor (costo 0.12 contra
-  0.30), pero el enjambre orbita sobre los imanes (~38 mm) en vez de a 27.5–30 mm. Se priorizó la órbita, que
-  es una medición; la Fig. S20 es un esquema.
-- A 42 mm el campo del modelo cae a partir de ~3 cm del eje y el del paper sigue subiendo hasta 4 cm (Fig. S6).
+- El costo del ajuste baja de 3.9 (geometría del 20/11: bloques de 25 mm a 29.5 mm del eje) a 0.26. La
+  geometría anterior concentraba el campo en 28 mm y a 50–60 mm del eje, donde la Fig. 5A todavía marca
+  230 / 133 mT, daba 117 / 52.
+- Quedan cortos los gaps intermedios de la Fig. S19 (−19 % a 27 mm, −22 % a 38 mm), como en el ajuste anterior.
+- Los "gradientes de B_max" de la Fig. S19 no se pueden cumplir a la vez que la Fig. 5A: a 13 mm el paper dice
+  7 T/m "entre el centro y el punto de B_max", y su propia Fig. 5A da (260 − 120) / 40 ≈ 3.5 T/m. El modelo
+  da 4.2. `paper_check.py` los sigue informando; los tests usan la Fig. 5A.
+- El enjambre no orbita sobre el máximo de |B| (~32 mm): va atrasado detrás del imán por la fricción y orbita a
+  22–26 mm a 1–2.5 Hz, como la Fig. S22 (~22 mm).
 
 ## Los robots (Methods, Fig. 1C, S1)
 
 - Cuboides de 300 × 300 × 600 µm, 0.1 mg, epoxi con 20 % en volumen de NdFeB, magnetizados a 0°, 45° o 90° del
   eje largo (HT, SC, FF).
 - Momento remanente de **1068 nA·m²**: "the initial magnetizations were measured to be 10.68, 6.57, and 0.05 emu
-  g⁻¹ for the magnetization directions of 0, 45, and 90" a lo largo del eje largo (antes: 1000). Se suma una
-  parte inducida a lo largo del campo, de ~5 emu/g por kOe (Fig. S1).
+  g⁻¹ for the magnetization directions of 0, 45, and 90" a lo largo del eje largo. Se suma una parte inducida a
+  lo largo del campo de ~5 emu/g por kOe (Fig. S1). Es reversible: los robots se imantaron a 0.7 T, que según la
+  Fig. S1 los lleva a ~70 emu/g y vuelven a 10.7 al sacar el campo.
 - Cuerpos rígidos en MuJoCo, con inercia, gravedad, contacto caja–mesa y caja–caja, y fricción seca.
 - Fuerza de los imanes F = Jᵀ·m y torque τ = m_rem × B, cada 0.5 ms.
-- Entre robots, cada momento se reparte en dipolos en los centros de una grilla de celdas (`pole_grid`). Por
-  defecto, 3 celdas a lo largo del eje. Con 4 × 2 × 2 (cubos de 150 µm), que representa mejor el contacto cara a
-  cara, el pivoteo y la caminata dan lo mismo dentro del ~20 % y el simulador anda ~3 veces más lento.
+- **Entre robots, cada momento se reparte en dos cubos de 300 µm** (`pole_grid: [2, 1]`). Comparado con el
+  mismo prisma uniformemente imantado discretizado en 20 × 10 × 10 dipolos (convergido a ~1 %):
+
+| Contacto (fuerza sobre el segundo robot, nN) | Prisma | 2 cubos (ahora) | 3 celdas (antes) |
+|---|---|---|---|
+| HT punta con punta | −27 900 | −24 000 (−14 %) | −55 700 (**+100 %**) |
+| FF cara a cara | −46 600 | −40 400 (−13 %) | −30 700 (−34 %) |
+| SC escalonado | −15 550 | −12 800 (−17 %) | −14 900 (−4 %) |
+| HT de costado (repulsión) | +17 800 | +15 500 (−13 %) | +8 400 (**−53 %**) |
+
+  Las celdas tienen que ser cubos: con 3 celdas de 0.2 × 0.3 × 0.3 mm, los dos dipolos más cercanos de dos
+  robots HT quedaban a 0.2 mm y la unión salía al doble. Eso daba Nmax HT 22 (paper 14) y un enjambre que no se
+  partía en dos al subir los imanes. Con 2 cubos además hay 4 pares de dipolos por par de robots en vez de 9.
+  `[4, 2]` (cubos de 150 µm) queda dentro del 7 % y cuesta 16 veces los pares.
 
 ### Parámetros calibrados
 
-- **Fricción μ = 0.35** (antes 0.25). Es lo que más pesa en el comportamiento. Con 0.25, los ensambles
-  HT y SC de 14 robots se rompen y pivotean en el centro (el paper dice que giran apoyados), las cadenas de 8
-  robots no pivotean a 3 cm del centro (0.84 mm contra 3.9) y un robot solo se desliza con el campo estático
-  débil. Con 0.40 o más, un enjambre en el centro deja de engancharse a la órbita cuando suben los imanes.
-- **Amortiguamiento rotacional = 100 nN·mm·s**, sin cambios: sin él, el integrador necesitaría pasos de ~1 µs.
+| Parámetro | Valor | Calibrado con | Qué pasa fuera de rango |
+|---|---|---|---|
+| `friction` (robot–mesa) | 0.40 | pivoteo y caminata a 3 cm (Fig. 2H, 2J), arrastre orbital a 1–6 Hz (Fig. S23) | ≤ 0.35: los ensambles a 3 cm se deslizan en vez de pivotear y los robots se deslizan con el campo débil. 0.45: el enjambre deja de seguir a los imanes a 4–6 Hz |
+| `friction_robot` (robot–robot) | 0.25 | Nmax (Fig. S7), enjambres de 200 a 10 Hz (Fig. 4D) | 0.15: el enjambre FF de 200 se rompe en ~28 pedazos (paper 5) y la pila FF en 16 (paper 24). 0.30: un tercio del enjambre deja de seguir la órbita |
+| `rotational_damping` | 100 nN·mm·s | desfase del giro (Fig. S13) | sin cambios: ~14° de atraso a 10 Hz, la Fig. S13 muestra ~12–15° |
+
+La fricción se separó en dos porque las juntas de un ensamble soportan 30–45 µN de atracción magnética (30 a 45
+veces el peso): su fricción decide cuándo se rompe. El paper lo dice: los robots "assemble and disassemble based
+on competition between magnetic attraction and friction applied to the joints of assembled robots".
+
+## Revisión del 2026-12-01
+
+Criterio: pesa más lo que un agente aprovecharía para decidir. Por eso, además de los números sueltos del paper,
+ahora se mide cómo pasa el enjambre de girar a orbitar y vuelta, y qué tan rápido vuelve al centro.
+
+### Datos nuevos del paper
+
+- **Fig. 5A digitalizada** (tablas de arriba). Es el único perfil completo del campo que da el paper.
+- **Fig. S22 y Video S5 (separación y reunión).** Al subir los imanes el enjambre FF de 200 se parte en dos
+  grupos compactos en ~0.4 s, que orbitan a ~22 mm. Al bajarlos, las dos mitades vuelven al centro y se juntan
+  en ~1.3 s (S22); en el clip del obstáculo del Video S5, en ~2.5 s.
+- **Traslado en modo giro (Videos S4 y S7).** El paper nunca mueve en seco un enjambre que gira más rápido que
+  unos pocos mm/s. Transporta carga a 1.3–3.26 mm/s (Fig. 4I); en el Video S7 un enjambre SC persigue una hormiga
+  a ~1 mm/s y la guía a ~0.2 mm/s (medido: barra de 2 mm = 148 px). En S22, en el campo débil, las mitades
+  recorren sus últimos ~10 mm en ~1.2 s.
+
+### Barrido de calibración
+
+Cada candidato corrió `paper_check.py` completo (95 ítems):
+
+| Candidato | Geometría | friction | friction_robot | Dentro de tolerancia | Lo que lo descarta |
+|---|---|---|---|---|---|
+| línea de base (3 celdas, z a 30 mm/s) | 20/11 | 0.35 | = | 55 / 75 | uniones HT al doble; el enjambre no se parte; a 9 Hz sigue el 44 % |
+| C3 | 20/11 | 0.35 | 0.25 | 67 / 95 | a 4–9 Hz sigue la mitad: no se pierde arriba de 7 Hz |
+| C6 | 20/11 | 0.40 | 0.25 | 70 / 95 | a ≥ 2.5 Hz ningún robot sigue la órbita |
+| C7 | Fig. 5A | 0.40 | 0.20 | 67 / 95 | el enjambre FF de 200 se rompe en 29 pedazos |
+| **C8 (elegido)** | **Fig. 5A** | **0.40** | **0.25** | **72 / 95** | |
+| C9 | Fig. 5A | 0.45 | 0.25 | 71 / 95 | a 4 Hz sigue el 15 % |
+| C10 | Fig. 5A | 0.40 | 0.30 | 68 / 95 | a 2.5–6 Hz sigue el 65 % |
+
+Con la geometría del 20/11 no hay fricción que cumpla a la vez el pivoteo (pide ≥ 0.40) y el arrastre orbital
+(se cae con ≥ 0.40). Con la geometría de la Fig. 5A sí: con fricción 0.40 el enjambre sigue la órbita de 1 a 6 Hz.
 
 ## Cumplimiento del paper (`scripts/paper_check.py`)
 
-`.venv/bin/python scripts/paper_check.py` (~6 min) mide en el simulador cada número del paper que una mesa plana
-puede reproducir y guarda el resultado en `paper_check.json`. Resultado al 2026-11-20: **56 de 75** dentro de
-tolerancia (con la física del 12/11: ~20 de 35 en los grupos que ya existían).
+`.venv/bin/python scripts/paper_check.py` (~5 min con 11 procesos; en Windows `.venv\Scripts\python` y
+`$env:PYTHONUTF8='1'`) mide en el simulador cada número del paper que una mesa plana puede reproducir y guarda el
+resultado en `paper_check.json`. Resultado al 2026-12-01: **73 de 96** dentro de tolerancia (línea de base del
+mismo día: 55 de 75; los 21 ítems nuevos son los grupos `profile`, `transition` y `return` y la pérdida a 8 Hz).
 
 | Grupo | Qué se mide | Resultado |
 |---|---|---|
 | Robots y actuador | momento, masa, tamaño, 15 Hz, 0.35 T, velocidad de la balsa | todo bien |
-| Campo (Fig. S19) | B_max y gradiente a 6 gaps | 9 de 12; fallan B_max a 27 y 38 mm (−18 % y −25 %) y el gradiente a 38 mm |
-| Giro en el centro (Fig. 2D) | 14 robots a 2.5 Hz: frecuencia, sigue armado, radio, deriva, dos apoyos | 14 de 15; el radio HT da 3.0 mm contra 4.1 |
-| Pivoteo a 3 cm (Fig. 2H, 2J) | 8 robots a 5 Hz: altura y velocidad al caminar | 5 de 6. HT 4.6 mm y 57 mm/s (paper 3.9 y 64); FF 1.6 mm y 22 mm/s (2.2 y 28); la altura SC da 1.4 mm contra 2.9 |
-| Arrastre orbital (Fig. 5, S23) | enganche, radio a 1/2.5/4/6 Hz, 880 mm/s | radios 26.4/26.8/28.2/28.9 mm (paper 27.5/28.6/29.5/30.1). **Se pierde arriba de ~10 Hz, no de 7.** Un enjambre FF de 24 forma un solo ensamble y va entero a un imán, el de 200 del paper se parte en dos |
-| Enjambres de 200 a 10 Hz (Fig. 4) | vecinos por robot, cantidad de ensambles | vecinos HT 2.4 y FF 3.1 (paper 2.5 y 3.0); SC 5.6 (4.1). Ensambles 30/6/11 contra 19/1/5 tras 1.5 s simulados |
-| Nmax a 2.5 Hz (Fig. S7) | mayor ensamble 1D que no se rompe | SC 16 (paper 18); HT y FF aguantan 22 y 32 (paper 14 y 24): las uniones del modelo son más fuertes |
-| Revolución a 15 Hz (Fig. 2D, S5) | radio del extremo de 7 robots | 2.4/1.8/1.1 mm contra 7/4/2.2: el modelo no se aleja del centro como describe el paper |
-| Lanzamiento (Fig. 3A-B) | velocidad y altura del robot lanzado a 15 Hz | 436 mm/s (paper 648); altura 2.7 mm contra 12.4, que el paper mide por encima de un obstáculo |
-| Campo estático débil | robot solo, motor parado, a 20/40/60 mm del eje | 0.6 / 5.7 / 34 mm en 2 s. Antes: 11 / 30 / 66. A 60 mm el paper no mide (S4 y S6 llegan a 4 cm) |
+| Campo (Fig. S19) | B_max y gradiente a 6 gaps | 7 de 12: B_max corto a 27 y 38 mm; los gradientes a 13, 27 y 38 mm (ver arriba) |
+| Perfil (Fig. 5A) | B_max de 0 a 80 mm del eje, a 13 y 42 mm | 12 de 12 (antes 8) |
+| Transición (Fig. S22, Video S5) | separación, radio, seguimiento y reunión de 40 FF a 2.5 Hz; reparto entre los imanes de 100 FF a 5 Hz | separa en 0.49 s (paper ~0.4), orbita a 22.4 mm (~22), siguen todos; 100 FF se reparten 58 / 42 (con 200: 114 / 86 y 101 / 99). **No se junta en 4 s** (paper 1.3–2.5) |
+| Vuelta al centro | 20 robots que giran a 2.5 Hz, a 10 mm del eje | HT 1.24 s, SC 0.94, FF 2.32 (paper ~1.2) |
+| Giro en el centro (Fig. 2D) | 14 robots a 2.5 Hz: frecuencia, sigue armado, radio, deriva, dos apoyos | 14 de 15; el radio HT da 2.4 mm contra 4.1 |
+| Nmax a 2.5 Hz (Fig. S7) | mayor ensamble 1D que no se rompe | HT 14 (paper 14). SC 26 (18) y FF > 32 (24): la prueba con 2 s de giro es ruidosa (SC se rompe con 18 y aguanta 20) |
+| Pivoteo a 3 cm (Fig. 2H, 2J) | 8 robots a 5 Hz: altura y velocidad al caminar | 4 de 6. HT 3.9 mm y 45 mm/s (paper 3.9 y 64); SC 1.6 mm (2.9) y FF 1.2 mm (2.2) |
+| Arrastre orbital (Fig. 5, S23) | seguimiento y radio a 1/2.5/4/6 Hz, pérdida a 8 y 9 Hz | siguen todos de 1 a 6 Hz y se pierden a 8 y 9 Hz, como el paper. Radios 25.1 / 26.4 / 34.0 / 42.3 mm (S23: 27.5 / 28.6 / 29.5 / 30.1): **a 4–6 Hz la órbita se abre de más**. Un enjambre chico (24 a 40 robots) suele irse casi entero a un imán (24 / 0, 18 / 6, 31 / 9, 0 / 40); el de 100 o 200, el tamaño del paper, se reparte en dos mitades |
+| Enjambres de 200 a 10 Hz (Fig. 4) | vecinos por robot, cantidad de ensambles, que nadie se vaya del centro | 8 de 9: HT 19 ensambles (paper 19), SC 3 (1), FF 11 (5); vecinos 3.1 / 4.5 / 3.1 (2.5 / 4.1 / 3.0) |
+| Revolución a 15 Hz (Fig. 2D, S5) | radio del extremo de 7 robots | 1.7 / 1.9 / 1.0 mm contra 7 / 4 / 2.2: el modelo no se aleja del centro como describe el paper |
+| Lanzamiento (Fig. 3A-B) | velocidad y altura del robot lanzado a 15 Hz | 245 mm/s (paper 648); altura 1.7 mm contra 12.4, que el paper mide por encima de un obstáculo |
+| Campo estático débil | robot solo, motor parado, a 20/40/60 mm del eje | 0.4 / 2.2 / 24 mm en 2 s. A 60 mm no es un dato del paper: la Fig. 5A da ahí un gradiente de ~0.4 mT/mm, que con el motor parado puede vencer la fricción |
 
 **No modelado:** trepar y lanzar sobre obstáculos, levantar o empujar cargas, la balsa en agua, robots no
 magnetizados, metal líquido, el tubo y los insectos. Tampoco el tamaño de la placa (120 mm, supuesto).
 
-**Efecto sobre la política entrenada el 12/11** (10 episodios con semillas nuevas): con la física nueva, el
-éxito baja del 100 % al 70 % y el tiempo medio sube de 1.6 a 3.4 s. Hay que reentrenar.
+### Lo que el paper no alcanza a fijar
+
+- **Las medidas de los imanes.** La geometría elegida reproduce los campos medidos, la separación y la pérdida
+  del arrastre orbital arriba de 7 Hz, pero a 4–6 Hz la órbita se abre a 34–42 mm en vez de ~30 (Fig. S23).
+  Ninguna geometría probada cumple las dos cosas, y el paper no es del todo coherente: S22 muestra una órbita de
+  ~22 mm y el texto dice 28.6 mm para el mismo experimento. Los dos antecedentes del grupo tampoco dan las
+  medidas. Won et al. 2022 (*Adv. Intell. Syst.* 4, 2100269), que la Fig. S20 cita para la simulación del campo, y
+  Won et al. 2019 (*Nat. Commun.* 10, 4751) usan un agitador magnético de laboratorio (Misung HS180). Tiene dos
+  imanes de 30 × 30 × 10 mm (ferrita Y30 en 2019) con centros a 24 mm del eje y da < 30 mT. Es otro equipo: con
+  esa disposición y bloques de NdFeB el ajuste a los campos del paper da costo 10.4 (pico a 15-20 mm, nada
+  después de 40 mm), contra 0.26 de la geometría elegida. Los bloques que dibuja la Fig. S20 (~30 × 30 × 20 mm)
+  dan 1.4. De esos papers sale sólo el diseño: dos imanes "linearly connected" de polaridad opuesta y el campo
+  simulado con Magpylib.
+- **La reunión después del arrastre orbital.** En el modelo, al bajar los imanes el grueso del enjambre vuelve
+  desde ~25 mm en 3–4 s y quedan algunos robots a 10–16 mm. En el paper, en 1.3–2.5 s. Desde 10 mm la vuelta sí
+  coincide.
+- **Lo que pasa a 15 Hz** (revolución, lanzamiento) y la altura de pivoteo de SC y FF: el modelo se queda corto.
+  No pesa en las tareas actuales (llevar y juntar), que se resuelven por debajo de ~10 Hz.
+
+## Para el agente: qué cambió
+
+- La transición entre regímenes es ~2.5 veces más rápida (eje z a 90 mm/s): el agente puede separar y juntar el
+  enjambre en fracciones de segundo, como el operador del paper.
+- El arrastre orbital funciona de 1 a ~7 Hz y se pierde arriba. Antes una parte del enjambre seguía a 8–9 Hz,
+  algo que el paper descarta.
+- El campo llega más lejos (a 50–60 mm del eje, a 13 mm de gap, ~230 / 140 mT en vez de 117 / 52): con los
+  imanes cerca, los robots alejados se atraen más.
+- Los ensambles se rompen y se arman con fuerzas realistas.
+
+- **La cantidad de robots cambia la transición:** con 10 a 40 robots el enjambre se va casi entero a un imán al
+  subirlos; con 100 o 200 se parte en dos, como en el paper. Una política entrenada con 10 robots
+  (`configs/sac_gather_n10.yaml`) aprende una transición que el enjambre del paper no tiene: conviene entrenar o
+  al menos evaluar con 100 o más.
+
+Las políticas y las curvas entrenadas antes del 2026-12-01 no son comparables con las de ahora: hay que
+reentrenar.
 
 ### Límites conocidos
 
-- **Velocidad del simulador:** con la máquina cargada, ~5 pasos/s con 10 robots y ~0.5 con 50. Con 200 alcanza
-  para evaluar, no para entrenar.
-- **Supuestos sin dato del paper:** tamaño de la placa y su borde, rampa del motor y velocidades del stage
-  en x/y.
+- **Velocidad del simulador** (un proceso, Ryzen 7 5700, 2026-12-01): 219 pasos de control por segundo con 1
+  robot, 23.5 con 10 y 10 con 40. La meta de la etapa (2000 con 10) queda lejos. El 55 % del tiempo es `mj_step`
+  (500 pasos de MuJoCo de 0.1 ms por paso de control) y el 34 % las fuerzas magnéticas (el jacobiano del campo se
+  saca por diferencias finitas: 6 evaluaciones extra por imán y robot). Caminos: jacobiano analítico del cuboide,
+  `sim_dt` mayor con `field_every` menor (pide revisar la estabilidad y recalibrar el contacto) y SAC en GPU.
+- **Supuestos sin dato del paper:** tamaño de la placa y su borde, rampa del motor, velocidades del stage en x/y.
 
 ## Observación y tareas
 
@@ -152,28 +261,30 @@ magnetizados, metal líquido, el tubo y los insectos. Tampoco el tamaño de la p
 
 ## Tests
 
-`SDL_VIDEODRIVER=dummy .venv/bin/python -m pytest -q` da **28 tests en verde** (~15 s). El nuevo es que un robot
-solo no se desliza con el campo estático débil.
+`SDL_VIDEODRIVER=dummy .venv/bin/python -m pytest -q` da **32 tests en verde** (~20 s). Los nuevos fijan las
+fuerzas de contacto entre robots contra el prisma uniformemente imantado.
 
-- **Campo:** igual a Magpylib, jacobiano igual a la derivada, y números de las Fig. S19, S4 y S23.
+- **Campo:** igual a Magpylib, jacobiano igual a la derivada, B_max de la Fig. S19, el perfil de la Fig. 5A y la
+  Fig. S4.
 - **Actuador:** el motor rampea y gira sólo en sentido horario. El stage respeta velocidad, aceleración y
   recorrido.
-- **Fuerzas:** F = ∇(m·B + χB²/2). Las fuerzas entre robots se cancelan. HT atrae punta con punta.
+- **Fuerzas:** F = ∇(m·B + χB²/2). Las fuerzas entre robots se cancelan. HT atrae punta con punta. Las cuatro
+  uniones de la tabla de arriba, dentro del 20 % del prisma.
 - **Comportamiento:**
-  - El arrastre orbital sigue a 1 Hz con un radio de 26 a 30 mm y se pierde a 12 Hz.
+  - El arrastre orbital sigue a 1 Hz con un radio de 22 a 30 mm y se pierde a 9 Hz.
   - Los ensambles giran a 2.5 Hz en el lugar.
   - Los robots no salen de la mesa con acciones aleatorias.
 - **Entorno:** `check_env`, espacios, observación independiente de N, determinismo, HER (incluido el
   reetiquetado), opciones recortadas al hardware, límites del actuador, render y YAML.
 
-## Baselines (actuador y física del paper, 300 pasos = 15 s)
+## Baselines
+
+Medidos con la física del 12/11 (300 pasos = 15 s); con la física del 01/12 hay que volver a medirlos:
 
 | Tarea | Éxito | Nota |
 |---|---|---|
 | N0 reach | 6/6 | ~9 s por episodio: lleva al robot con el imán más cercano (arrastre) |
 | N2 gather (N = 10 y 14) | 0/6 | 50–86 % adentro: el otro imán, a 59 mm, se lleva su parte del enjambre |
-
-Medidos con la física del 12/11. Con la del 20/11, el baseline de gather da 0/10 y 64 % adentro (N = 10).
 
 ## Problemas aguas arriba
 
@@ -183,3 +294,5 @@ Medidos con la física del 12/11. Con la del 20/11, el baseline de gather da 0/1
   documentan el modelo. Falta que Persona A lo valide.
 - **Etapa 04:** los radios y tolerancias de N0/N2 (en mm) se eligieron a mano. El criterio de éxito de N2
   conviene revisarlo con la física real.
+- **Etapa 05:** las curvas del protocolo de comparación (`_config/equipo.md`) hechas con la física anterior no
+  se pueden mezclar con las nuevas.
