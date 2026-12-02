@@ -99,8 +99,8 @@ def main():
     p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     args = p.parse_args()
     cfg = yaml.safe_load(args.config.read_text(encoding="utf-8"))
-    if cfg["task"] != "gather" or cfg["algo"] != "sac_her" or cfg["name"] != "sac_her_gather":
-        p.error("This script trains SAC + HER in Gather only (name sac_her_gather)")
+    if cfg["task"] != "gather" or cfg["algo"] != "sac_her" or not cfg["name"].startswith("sac_her_gather"):
+        p.error("This script trains SAC + HER in Gather only (name sac_her_gather or sac_her_gather_<variant>)")
     if cfg.get("physics") or cfg.get("env"):
         p.error("Use the nominal Gather: N comes from --n, the sparse reward is fixed, physics are the defaults")
     seed = cfg["seed"] if args.seed is None else args.seed
@@ -109,9 +109,10 @@ def main():
     freq = cfg["eval"]["freq"]
     if freq != 5000 or cfg["eval"]["n_episodes"] != 20 or n_envs < 1 or freq % n_envs or steps < freq or steps % freq:
         p.error("Steps must be a positive multiple of 5000; n_envs must divide 5000")
-    official = steps == 100000
-    name = f"sac_her_gather_s{seed}"
-    run = ROOT / "runs" / (f"sac_her_gather_n{args.n}_s{seed}" + ("" if official else f"_smoke{steps}"))
+    # only the agreed configuration at the full budget writes to the team's curves; variants stay in runs/
+    official = steps == 100000 and cfg["name"] == "sac_her_gather"
+    name = f"{cfg['name']}_s{seed}"
+    run = ROOT / "runs" / (f"{cfg['name']}_n{args.n}_s{seed}" + ("" if steps == 100000 else f"_smoke{steps}"))
     curve = (CURVES / f"n{args.n}" / f"{name}.csv") if official else run / f"{name}.csv"
     if run.exists() or curve.exists():
         p.error(f"Existing run or curve for N={args.n}, seed {seed}. Archive it before repeating (do not mix runs).")
