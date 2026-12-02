@@ -1,11 +1,14 @@
 """PPO propio para MagSwarm, estilo CleanRL: un solo archivo, sin abstracciones.
 
 Uso (desde TP_FInal):
-    ../.venv-linux/bin/python scripts/ppo_propio.py --semilla 0
+    ../.venv-linux/bin/python scripts/ppo_propio.py --semilla 0                       # Llevar
+    ../.venv-linux/bin/python scripts/ppo_propio.py --semilla 0 --tarea gather --n 3  # Juntar con 3 robots
 
 Salidas:
     stages/05_entrenamiento/output/curvas/ppo_propio_s<semilla>.csv   columnas: pasos, exito, recompensa_media
+    (en Juntar: curvas/n<robots>/ppo_propio_gather_s<semilla>.csv)
     runs/ppo_propio_s<semilla>.pt                                     pesos finales (git los ignora)
+    (en Juntar: runs/ppo_propio_gather_n<robots>_s<semilla>.pt)
 
 El ciclo de PPO, que se repite hasta gastar el presupuesto de pasos:
     1. Juntar experiencia: correr la política actual n_pasos en cada entorno y guardar todo.
@@ -32,10 +35,11 @@ MISMO_PASO = gym.vector.AutoresetMode.SAME_STEP  # al terminar un episodio, el e
 SEMILLA_EVAL = 10_000  # todos los algoritmos del grupo evalúan sobre los mismos 20 episodios
 
 
-def crear_entorno(tarea):
+def crear_entorno(tarea, n):
     # La observación es un Dict (achieved_goal, desired_goal, observation): como un struct de C con 3 campos.
     # FlattenObservation lo aplana a un vector de 18 números, que es lo que entra a la red.
-    return lambda: FlattenObservation(make_env(tarea))
+    extra = {"n_particles": n} if tarea == "gather" else {}  # en Juntar hay que decir cuántos robots
+    return lambda: FlattenObservation(make_env(tarea, **extra))
 
 
 def capa(entrada, salida, ganancia):
@@ -95,6 +99,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--semilla", type=int, default=0)
     p.add_argument("--tarea", default="reach", choices=["reach", "gather"])
+    p.add_argument("--n", type=int, default=3, help="robots en Juntar (el equipo usa 3 o 5); en Llevar no se usa")
     p.add_argument("--pasos", type=int, default=100_000, help="presupuesto total de pasos de entorno")
     p.add_argument("--n-entornos", type=int, default=8, help="entornos en paralelo (procesos)")
     p.add_argument("--n-pasos", type=int, default=128, help="pasos por entorno en cada recolección")
@@ -114,8 +119,8 @@ def main():
 
     torch.manual_seed(a.semilla)
     np.random.seed(a.semilla)
-    envs = gym.vector.AsyncVectorEnv([crear_entorno(a.tarea)] * a.n_entornos, autoreset_mode=MISMO_PASO)
-    envs_eval = gym.vector.AsyncVectorEnv([crear_entorno(a.tarea)] * a.eval_episodios, autoreset_mode=MISMO_PASO)
+    envs = gym.vector.AsyncVectorEnv([crear_entorno(a.tarea, a.n)] * a.n_entornos, autoreset_mode=MISMO_PASO)
+    envs_eval = gym.vector.AsyncVectorEnv([crear_entorno(a.tarea, a.n)] * a.eval_episodios, autoreset_mode=MISMO_PASO)
 
     # Las posiciones vienen en [0, 6] y el resto en [-1, 1]: llevamos todo a [-1, 1] con los límites del espacio.
     bajo, alto = envs.single_observation_space.low, envs.single_observation_space.high
@@ -131,7 +136,11 @@ def main():
     b_obs, b_acc = torch.zeros(T, E, n_obs), torch.zeros(T, E, n_acc)
     b_logp, b_val, b_rec, b_fin = torch.zeros(T, E), torch.zeros(T, E), torch.zeros(T, E), torch.zeros(T, E)
 
-    salida = RAIZ / "stages/05_entrenamiento/output/curvas" / f"ppo_propio_s{a.semilla}.csv"
+    curvas = RAIZ / "stages/05_entrenamiento/output/curvas"
+    if a.tarea == "gather":  # igual que el resto del equipo: curvas/n<robots>/<algoritmo>_gather_s<semilla>.csv
+        salida = curvas / f"n{a.n}" / f"ppo_propio_gather_s{a.semilla}.csv"
+    else:
+        salida = curvas / f"ppo_propio_s{a.semilla}.csv"
     salida.parent.mkdir(parents=True, exist_ok=True)
     archivo = open(salida, "w", newline="")
     tabla = csv.writer(archivo)
@@ -211,7 +220,8 @@ def main():
     registrar(pasos)
     archivo.close()
     (RAIZ / "runs").mkdir(exist_ok=True)
-    torch.save(modelo.state_dict(), RAIZ / "runs" / f"ppo_propio_s{a.semilla}.pt")
+    sufijo = f"_gather_n{a.n}" if a.tarea == "gather" else ""  # para que Juntar no pise los pesos de Llevar
+    torch.save(modelo.state_dict(), RAIZ / "runs" / f"ppo_propio{sufijo}_s{a.semilla}.pt")
     envs.close()
     envs_eval.close()
     print(f"listo: {salida.relative_to(RAIZ)}")
