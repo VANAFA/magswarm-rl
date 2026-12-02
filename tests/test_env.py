@@ -57,9 +57,9 @@ def test_determinism():
     assert np.array_equal(a, b) and not np.array_equal(a, c)
 
 
-@pytest.mark.parametrize("task", ["reach", "gather"])
-def test_her_compute_reward_matches_step_reward(task):
-    env = make_env(task, n_particles=4 if task == "gather" else 1, max_steps=6)
+@pytest.mark.parametrize("task, sparse", [("reach", False), ("reach", True), ("gather", False), ("gather", True)])
+def test_her_compute_reward_matches_step_reward(task, sparse):
+    env = make_env(task, n_particles=4 if task == "gather" else 1, max_steps=6, task_kwargs={"sparse": sparse})
     env.reset(seed=1)
     achieved, desired, rewards, infos = [], [], [], []
     for _ in range(6):
@@ -69,6 +69,9 @@ def test_her_compute_reward_matches_step_reward(task):
     assert np.allclose(batch, rewards, atol=1e-4)
     # a relabelled goal (the achieved one) is a success: HER can learn from it
     assert np.all(env.task.is_success(np.stack(achieved), np.stack(achieved)))
+    if sparse:  # -1 until success, 0 on it: the same success criterion as the dense reward
+        assert set(np.unique(batch)) <= {-1.0, 0.0}
+        assert np.all(env.compute_reward(np.stack(achieved), np.stack(achieved), infos) == 0.0)
 
 
 def test_reset_options_are_clipped_to_the_hardware():
