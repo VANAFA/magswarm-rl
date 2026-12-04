@@ -30,7 +30,7 @@ def main():
     ap.add_argument("--n", type=int, help="number of robots (default: as in training; needs obs_mode swarm)")
     args = ap.parse_args()
 
-    cfg = yaml.safe_load((args.run / "config.yaml").read_text())
+    cfg = yaml.safe_load((args.run / "config.yaml").read_text(encoding="utf-8"))
     extra = {} if args.n is None else {"n_particles": args.n, "n_max": args.n}
     env = build_env(cfg, render_mode="human", render_options={"style": args.style, "show_goal": True}, **extra)
     path = args.run / "best_model.zip"
@@ -42,7 +42,7 @@ def main():
             try:  # training may be writing the file right now: try again next episode
                 model = ALGOS[cfg["algo"]].load(path, device="cpu")
                 mtime = path.stat().st_mtime
-                best = json.loads((args.run / "best.json").read_text()) if (args.run / "best.json").exists() else {}
+                best = json.loads((args.run / "best.json").read_text(encoding="utf-8")) if (args.run / "best.json").exists() else {}
                 sr = best.get("success_rate")
                 label = (f"best @ {best.get('timesteps', 0):,} steps | eval R {best.get('mean_reward', float('nan')):.0f}"
                          + (f" | eval success {sr:.0%}" if sr is not None else "") + f" | {best.get('saved_at', '')}")
