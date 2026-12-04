@@ -50,7 +50,7 @@ class SaveBestInfo(BaseCallback):
         success = float(np.mean(ev._is_success_buffer)) if ev._is_success_buffer else None
         info = {"timesteps": int(self.num_timesteps), "mean_reward": float(ev.best_mean_reward),
                 "success_rate": success, "saved_at": time.strftime("%Y-%m-%d %H:%M:%S")}
-        self.path.write_text(json.dumps(info, indent=2))
+        self.path.write_text(json.dumps(info, indent=2), encoding="utf-8")
         print(f"[best] {info}", flush=True)
         return True
 
@@ -61,14 +61,14 @@ def main():
     ap.add_argument("--seed", type=int, help="overrides the config seed (run dir gets a _s<seed> suffix)")
     args = ap.parse_args()
 
-    cfg = yaml.safe_load(Path(args.config).read_text())
+    cfg = yaml.safe_load(Path(args.config).read_text(encoding="utf-8"))
     seed = cfg.get("seed", 0) if args.seed is None else args.seed
     run = ROOT / "runs" / (cfg["name"] + ("" if args.seed is None else f"_s{seed}"))
     run.mkdir(parents=True, exist_ok=True)
     shutil.copy(args.config, run / "config.yaml")
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     dirty = bool(subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout)
-    (run / "commit.txt").write_text(f"{commit}{' (dirty)' if dirty else ''}\nseed {seed}\n")
+    (run / "commit.txt").write_text(f"{commit}{' (dirty)' if dirty else ''}\nseed {seed}\n", encoding="utf-8")
     torch.set_num_threads(cfg.get("torch_threads", 4))
 
     def make():
