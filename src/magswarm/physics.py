@@ -360,9 +360,65 @@ def magnetic_wrench(pos, rot, alpha, cx, cy, theta, gap, radius, half_mag, pol, 
 
 
 @njit(cache=True)
+def _pmax(a, b):
+    """``max(a, b)`` with Python's semantics (keeps ``a`` unless ``b > a``), so that the compiled actuator gives
+    bit for bit the floats of ``step_rig``."""
+    return b if b > a else a
+
+
+@njit(cache=True)
+def _pmin(a, b):
+    return b if b < a else a
+
+
+@njit(cache=True)
+def _axis_nb(x, v, cmd, lo, hi, acc, dt):
+    """``_axis`` compiled: same operations in the same order."""
+    room_hi = _pmax(0.0, math.sqrt(2.0 * acc * _pmax(hi - x, 0.0)) - acc * dt)
+    room_lo = _pmax(0.0, math.sqrt(2.0 * acc * _pmax(x - lo, 0.0)) - acc * dt)
+    target = _pmin(_pmax(cmd, -room_lo), room_hi)
+    dv = acc * dt
+    v += _pmin(_pmax(target - v, -dv), dv)
+    x += v * dt
+    if x <= lo:
+        x, v = lo, _pmax(v, 0.0)
+    elif x >= hi:
+        x, v = hi, _pmin(v, 0.0)
+    return x, v
+
+
+# layout of the compiled actuator state and of the constants of a chunk
+RIG_X, RIG_Y, RIG_GAP, RIG_ANGLE, RIG_FREQ, RIG_VX, RIG_VY, RIG_VZ = range(8)
+
+
+@njit(cache=True)
+def advance_chunk(rig, cmd, lim, phys, dt, pos, rot, rot9, alpha, half_mag, local, xfrc):
+    """One field update of ``World.step``, compiled: ``step_rig`` on the state array ``rig`` (x, y, gap, angle,
+    freq, vx, vy, vz), then the magnetic wrench written into MuJoCo's ``xfrc``. Bit for bit what ``step_rig`` +
+    ``World._update_forces`` do, without ~20 Python calls per chunk (100 chunks per control step).
+
+    ``lim`` = (table_size, stage_accel_xy, gap_low, gap_high, stage_accel_z, motor_accel, freq_max);
+    ``phys`` = (gap_offset, rig_radius, magnet_polarization, robot_moment, robot_susceptibility, dmin, cutoff).
+    """
+    df = lim[5] * dt
+    f = rig[RIG_FREQ] + _pmin(_pmax(cmd[0] - rig[RIG_FREQ], -df), df)
+    rig[RIG_FREQ] = _pmin(_pmax(f, 0.0), lim[6])
+    rig[RIG_ANGLE] = (rig[RIG_ANGLE] - 2.0 * math.pi * rig[RIG_FREQ] * dt) % (2.0 * math.pi)
+    rig[RIG_X], rig[RIG_VX] = _axis_nb(rig[RIG_X], rig[RIG_VX], cmd[1], 0.0, lim[0], lim[1], dt)
+    rig[RIG_Y], rig[RIG_VY] = _axis_nb(rig[RIG_Y], rig[RIG_VY], cmd[2], 0.0, lim[0], lim[1], dt)
+    rig[RIG_GAP], rig[RIG_VZ] = _axis_nb(rig[RIG_GAP], rig[RIG_VZ], cmd[3], lim[2], lim[3], lim[4], dt)
+    force, torque, moment, b = magnetic_wrench(pos, rot, alpha, rig[RIG_X], rig[RIG_Y], rig[RIG_ANGLE],
+                                               rig[RIG_GAP] - phys[0], phys[1], half_mag, phys[2], phys[3],
+                                               phys[4], local, phys[5], phys[6])
+    refresh_torque(rot9, alpha, phys[3], b, force, torque, xfrc)
+    return force, torque, moment, b
+
+
+@njit(cache=True)
 def refresh_torque(xmat, alpha, mu_rem, b, force, torque_int, xfrc):
-    """Every MuJoCo step: wrench = cached forces and robot-robot torques + ``m_rem(R) x B`` with the robot's
-    current orientation ``R`` (the induced moment lies along ``B``: no torque)."""
+    """Every field update (each ``field_every`` MuJoCo steps): wrench = forces and robot-robot torques +
+    ``m_rem(R) x B`` with the robot's current orientation ``R`` (the induced moment lies along ``B``: no torque),
+    held until the next update."""
     for i in range(xmat.shape[0]):
         ca = math.cos(alpha[i])
         sa = math.sin(alpha[i])
@@ -484,16 +540,30 @@ class World:
         refresh_torque(self._xmat9, self.alpha, float(p.robot_moment), b, f, t, self._xfrc)
 
     def step(self, duration: Optional[float] = None) -> None:
+        """Advance ``duration`` s (default one control step): every ``field_every`` MuJoCo steps the actuator moves
+        and the magnetic wrench is recomputed (``advance_chunk``, the compiled ``step_rig`` + ``_update_forces``)."""
         p = self.params
         k = p.field_every
         chunk = k * p.sim_dt
         n_chunks = max(1, int(round((p.control_dt if duration is None else duration) / chunk)))
         model, data, step = self.model, self.data, mujoco.mj_step
+        r = self.rig
+        rig = np.array([r.xy[0], r.xy[1], r.gap, r.angle, r.freq, r.vel[0], r.vel[1], r.vel[2]], dtype=np.float64)
+        cmd = np.array(r.cmd, dtype=np.float64)
+        lim = np.array([p.table_size, p.stage_accel_xy, p.gap_range[0], p.gap_range[1], p.stage_accel_z,
+                        p.motor_accel, p.freq_max], dtype=np.float64)
+        phys = np.array([p.gap_offset, p.rig_radius, p.magnet_polarization, p.robot_moment, p.robot_susceptibility,
+                         self._dmin, p.interaction_cutoff], dtype=np.float64)
+        half, local, pos, rot, rot9, alpha, xfrc = (p.magnet_half, self._local, self._xpos, self._xmat, self._xmat9,
+                                                    self.alpha, self._xfrc)
         for _ in range(n_chunks):
-            step_rig(self.rig, p, chunk)
-            self._update_forces()
+            f, t, m, b = advance_chunk(rig, cmd, lim, phys, chunk, pos, rot, rot9, alpha, half, local, xfrc)
             step(model, data, nstep=k)
             self.time += chunk
+        self._force, self._torque, self._b, self.moments = f, t, b, m
+        r.xy = rig[[RIG_X, RIG_Y]].copy()
+        r.gap, r.angle, r.freq = float(rig[RIG_GAP]), float(rig[RIG_ANGLE]), float(rig[RIG_FREQ])
+        r.vel = rig[[RIG_VX, RIG_VY, RIG_VZ]].copy()
         # a robot thrown over the rim comes back inside (the paper's dish keeps them)
         L, lz = p.table_size, 0.5 * p.robot_size[2]
         qpos = self.data.qpos.reshape(self.n, 7)

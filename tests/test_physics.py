@@ -161,10 +161,10 @@ def test_robot_robot_bonds_match_a_uniformly_magnetised_prism(case, offset, alph
 # ---- behaviour against the paper (MuJoCo world) -----------------------------------------------------
 
 
-def _orbit(freq, n=4, seconds=2.0):
+def _orbit(freq, n=4, seconds=2.0, **physics):
     """Robots dropped on the orbit at the 13 mm gap: fraction turning round the shaft with the magnets during the
     last 0.5 s (within 25 % of the field's frequency, more than 15 mm out), and their mean radius."""
-    p = PhysicsParams(motor_accel=50.0)
+    p = PhysicsParams(motor_accel=50.0, **physics)
     w = World(p, n)
     rng = np.random.default_rng(1)
     rig = Rig(C.copy(), 13.0)
@@ -193,6 +193,16 @@ def test_orbital_dragging_follows_slow_and_is_lost_fast():
     assert follow < 0.5
 
 
+def test_orbit_converges_with_half_the_time_step():
+    """Temporal convergence (stage 02, minimum test 6): with half the MuJoCo step, and the field updated as often
+    or every step, the orbit keeps its followers and its radius within 5 % (measured 2026-12-03: 24.9 / 24.3 /
+    24.4 mm at 1 Hz)."""
+    follow, radius, _ = _orbit(1.0)
+    for physics in ({"sim_dt": 5e-5, "field_every": 10}, {"sim_dt": 5e-5, "field_every": 1}):
+        f, r, _ = _orbit(1.0, **physics)
+        assert f == follow and abs(r / radius - 1.0) < 0.05, (physics, r, radius)
+
+
 @pytest.mark.parametrize("alpha", [0.0, 90.0])
 def test_assembly_spins_in_place_with_the_field(alpha):
     """Fig. 2 / S13: in the weak field at the shaft an assembly turns clockwise at the field's frequency."""
@@ -212,6 +222,33 @@ def test_assembly_spins_in_place_with_the_field(alpha):
     rate = -np.diff(np.unwrap(angles)).mean() / 0.005 / (2 * np.pi)
     assert abs(rate - 2.5) < 0.1
     assert np.linalg.norm(w.pos.mean(axis=0) - C) < 1.5 and np.linalg.norm(w.pos - w.pos.mean(0), axis=1).max() < 2.0
+
+
+def test_compiled_step_is_bit_identical_to_the_python_reference():
+    """``World.step`` runs the actuator and the wrench compiled (``advance_chunk``) for speed. It must give bit for
+    bit what the readable Python loop gives (``step_rig`` + ``_update_forces`` + ``mj_step``), stage end stops and
+    motor ramps included: the policies and curves of the team were made with the latter."""
+    import mujoco
+
+    p = PhysicsParams()
+    g = np.random.default_rng(5)
+    start = C + g.uniform(-4, 4, (5, 2)), g.uniform(0, np.pi, 5)
+    fast, ref = World(p, 5), World(p, 5)
+    for w in (fast, ref):
+        w.reset(*start, 0.0, Rig(np.array([3.0, 117.0]), 12.0, angle=1.0))
+    k, chunk = p.field_every, p.field_every * p.sim_dt
+    for i in range(30):
+        a = g.uniform(-1, 1, 4) if i % 3 else np.sign(g.uniform(-1, 1, 4))  # random and to the end stops
+        for w in (fast, ref):
+            apply_rig_action(w.rig, a, p)
+        fast.step()
+        for _ in range(int(round(p.control_dt / chunk))):
+            step_rig(ref.rig, p, chunk)
+            ref._update_forces()
+            mujoco.mj_step(ref.model, ref.data, nstep=k)
+        assert np.array_equal(fast.data.qpos, ref.data.qpos) and np.array_equal(fast.data.qvel, ref.data.qvel)
+        assert np.array_equal(fast.rig.xy, ref.rig.xy) and np.array_equal(fast.rig.vel, ref.rig.vel)
+        assert (fast.rig.gap, fast.rig.angle, fast.rig.freq) == (ref.rig.gap, ref.rig.angle, ref.rig.freq)
 
 
 def test_robots_stay_on_the_workspace_under_random_actions():
