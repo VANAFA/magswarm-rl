@@ -11,7 +11,7 @@ dependencies = ["gymnasium>=1.0", "numpy>=1.26", "pygame>=2.5", "pyyaml>=6", "mu
 
 [project.optional-dependencies]
 dev = ["pytest", "matplotlib", "imageio", "magpylib>=5"]
-rl = ["stable-baselines3>=2.3", "sb3-contrib>=2.3"]
+rl = ["stable-baselines3>=2.3", "sb3-contrib>=2.3", "tensorboard"]  # train.py logs to tensorboard
 
 [tool.setuptools.packages.find]
 where = ["src"]

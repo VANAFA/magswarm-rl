@@ -26,16 +26,16 @@
    "model": 15.0,
    "ok": true,
    "note": "",
-   "seconds": 0.4
+   "seconds": 0.7
   },
   {
    "group": "rig",
    "name": "B_max del sistema (T)",
    "paper": 0.35,
-   "model": 0.345,
+   "model": 0.351,
    "ok": true,
-   "note": "al gap mínimo de 11.0 mm",
-   "seconds": 0.4
+   "note": "al gap mínimo de 9.6 mm",
+   "seconds": 0.7
   },
   {
    "group": "rig",
@@ -44,115 +44,295 @@
    "model": 20.0,
    "ok": true,
    "note": "",
-   "seconds": 0.4
+   "seconds": 0.7
   },
   {
    "group": "field",
    "name": "B_max a 13 mm (mT)",
    "paper": 260,
-   "model": 283.7,
+   "model": 255.6,
    "ok": true,
    "note": "",
-   "seconds": 0.5
+   "seconds": 0.7
   },
   {
    "group": "field",
    "name": "gradiente de B_max a 13 mm (T/m)",
    "paper": 7.0,
-   "model": 5.82,
-   "ok": true,
-   "note": "B_max a 28.7 mm del eje",
-   "seconds": 0.5
+   "model": 4.22,
+   "ok": false,
+   "note": "B_max a 31.8 mm del eje",
+   "seconds": 0.7
   },
   {
    "group": "field",
    "name": "B_max a 16 mm (mT)",
    "paper": 200,
-   "model": 212.0,
+   "model": 195.3,
    "ok": true,
    "note": "",
-   "seconds": 0.5
+   "seconds": 0.7
   },
   {
    "group": "field",
    "name": "gradiente de B_max a 16 mm (T/m)",
    "paper": 3.6,
-   "model": 3.8,
+   "model": 2.74,
    "ok": true,
-   "note": "B_max a 28.6 mm del eje",
-   "seconds": 0.5
+   "note": "B_max a 32.8 mm del eje",
+   "seconds": 0.7
   },
   {
    "group": "field",
    "name": "B_max a 20 mm (mT)",
    "paper": 150,
-   "model": 146.3,
+   "model": 139.0,
    "ok": true,
    "note": "",
-   "seconds": 0.5
+   "seconds": 0.7
   },
   {
    "group": "field",
    "name": "gradiente de B_max a 20 mm (T/m)",
    "paper": 2.3,
-   "model": 2.15,
+   "model": 1.63,
    "ok": true,
-   "note": "B_max a 28.4 mm del eje",
-   "seconds": 0.5
+   "note": "B_max a 33.1 mm del eje",
+   "seconds": 0.7
   },
   {
    "group": "field",
    "name": "B_max a 27 mm (mT)",
    "paper": 100,
-   "model": 81.5,
+   "model": 80.9,
    "ok": false,
    "note": "",
-   "seconds": 0.5
+   "seconds": 0.7
   },
   {
    "group": "field",
    "name": "gradiente de B_max a 27 mm (T/m)",
    "paper": 1.2,
-   "model": 0.83,
-   "ok": true,
-   "note": "B_max a 27.9 mm del eje",
-   "seconds": 0.5
+   "model": 0.72,
+   "ok": false,
+   "note": "B_max a 33.0 mm del eje",
+   "seconds": 0.7
   },
   {
    "group": "field",
    "name": "B_max a 38 mm (mT)",
    "paper": 50,
-   "model": 37.5,
+   "model": 38.8,
    "ok": false,
    "note": "",
-   "seconds": 0.5
+   "seconds": 0.7
   },
   {
    "group": "field",
    "name": "gradiente de B_max a 38 mm (T/m)",
    "paper": 0.45,
-   "model": 0.22,
+   "model": 0.24,
    "ok": false,
-   "note": "B_max a 27.0 mm del eje",
-   "seconds": 0.5
+   "note": "B_max a 32.5 mm del eje",
+   "seconds": 0.7
   },
   {
    "group": "field",
    "name": "B_max a 42 mm (mT)",
    "paper": 30,
-   "model": 29.2,
+   "model": 30.6,
    "ok": true,
    "note": "",
-   "seconds": 0.5
+   "seconds": 0.7
   },
   {
    "group": "field",
    "name": "gradiente de B_max a 42 mm (T/m)",
    "paper": 0.15,
-   "model": 0.14,
+   "model": 0.16,
    "ok": true,
-   "note": "B_max a 26.7 mm del eje",
-   "seconds": 0.5
+   "note": "B_max a 32.3 mm del eje",
+   "seconds": 0.7
+  },
+  {
+   "group": "profile",
+   "name": "Fig. 5A, gap 13 mm: B_max a 0 mm del eje (mT)",
+   "paper": 120,
+   "model": 121.4,
+   "ok": true,
+   "note": "",
+   "seconds": 0.6
+  },
+  {
+   "group": "profile",
+   "name": "Fig. 5A, gap 13 mm: B_max a 10 mm del eje (mT)",
+   "paper": 175,
+   "model": 172.0,
+   "ok": true,
+   "note": "",
+   "seconds": 0.6
+  },
+  {
+   "group": "profile",
+   "name": "Fig. 5A, gap 13 mm: B_max a 20 mm del eje (mT)",
+   "paper": 235,
+   "model": 242.6,
+   "ok": true,
+   "note": "",
+   "seconds": 0.6
+  },
+  {
+   "group": "profile",
+   "name": "Fig. 5A, gap 13 mm: B_max a 30 mm del eje (mT)",
+   "paper": 255,
+   "model": 255.5,
+   "ok": true,
+   "note": "",
+   "seconds": 0.6
+  },
+  {
+   "group": "profile",
+   "name": "Fig. 5A, gap 13 mm: B_max a 40 mm del eje (mT)",
+   "paper": 260,
+   "model": 252.7,
+   "ok": true,
+   "note": "",
+   "seconds": 0.6
+  },
+  {
+   "group": "profile",
+   "name": "Fig. 5A, gap 13 mm: B_max a 50 mm del eje (mT)",
+   "paper": 230,
+   "model": 230.8,
+   "ok": true,
+   "note": "",
+   "seconds": 0.6
+  },
+  {
+   "group": "profile",
+   "name": "Fig. 5A, gap 13 mm: B_max a 60 mm del eje (mT)",
+   "paper": 133,
+   "model": 140.3,
+   "ok": true,
+   "note": "",
+   "seconds": 0.6
+  },
+  {
+   "group": "profile",
+   "name": "Fig. 5A, gap 42 mm: B_max a 0 mm del eje (mT)",
+   "paper": 24.8,
+   "model": 25.3,
+   "ok": true,
+   "note": "",
+   "seconds": 0.6
+  },
+  {
+   "group": "profile",
+   "name": "Fig. 5A, gap 42 mm: B_max a 20 mm del eje (mT)",
+   "paper": 26.5,
+   "model": 28.9,
+   "ok": true,
+   "note": "",
+   "seconds": 0.6
+  },
+  {
+   "group": "profile",
+   "name": "Fig. 5A, gap 42 mm: B_max a 40 mm del eje (mT)",
+   "paper": 31.0,
+   "model": 29.8,
+   "ok": true,
+   "note": "",
+   "seconds": 0.6
+  },
+  {
+   "group": "profile",
+   "name": "Fig. 5A, gap 42 mm: B_max a 60 mm del eje (mT)",
+   "paper": 23.0,
+   "model": 21.4,
+   "ok": true,
+   "note": "",
+   "seconds": 0.6
+  },
+  {
+   "group": "profile",
+   "name": "Fig. 5A, gap 42 mm: B_max a 80 mm del eje (mT)",
+   "paper": 12.4,
+   "model": 11.1,
+   "ok": true,
+   "note": "",
+   "seconds": 0.6
+  },
+  {
+   "group": "transition",
+   "name": "S22: se parte en dos al subir los imanes (s hasta que la mitad está a >12 mm)",
+   "paper": "~0.4",
+   "model": 0.49,
+   "ok": true,
+   "note": "2 semillas, la más lenta",
+   "seconds": 140.8
+  },
+  {
+   "group": "transition",
+   "name": "S22: radio de la órbita a 2.5 Hz (mm)",
+   "paper": "~22 (S22) / 28.6 (texto)",
+   "model": 22.4,
+   "ok": true,
+   "note": "",
+   "seconds": 140.8
+  },
+  {
+   "group": "transition",
+   "name": "S22: robots que siguen a los imanes",
+   "paper": "todos",
+   "model": "100%",
+   "ok": true,
+   "note": "",
+   "seconds": 140.8
+  },
+  {
+   "group": "transition",
+   "name": "S22: al bajar los imanes, se juntan en el centro (s hasta mediana a <4 mm del eje)",
+   "paper": "~1.3 (S22) / ~2.5 (Video S5)",
+   "model": "no llega en 4 s",
+   "ok": false,
+   "note": "a los 4 s, 42% a <5 mm",
+   "seconds": 140.8
+  },
+  {
+   "group": "transition",
+   "name": "Video S5: 100 FF a 5 Hz se parten en dos al subir los imanes (robots por imán)",
+   "paper": "dos mitades parecidas",
+   "model": "58 / 42",
+   "ok": true,
+   "note": "",
+   "seconds": 90.8
+  },
+  {
+   "group": "return",
+   "name": "HT 20 a 2.5 Hz, a 10 mm del eje en el campo débil: s hasta el centro",
+   "paper": "~1.2 (S22)",
+   "model": 1.24,
+   "ok": true,
+   "note": "menos de ~0.5 s sería un enjambre que sigue al actuador sin costo",
+   "seconds": 9.1
+  },
+  {
+   "group": "return",
+   "name": "SC 20 a 2.5 Hz, a 10 mm del eje en el campo débil: s hasta el centro",
+   "paper": "~1.2 (S22)",
+   "model": 0.94,
+   "ok": true,
+   "note": "menos de ~0.5 s sería un enjambre que sigue al actuador sin costo",
+   "seconds": 8.1
+  },
+  {
+   "group": "return",
+   "name": "FF 20 a 2.5 Hz, a 10 mm del eje en el campo débil: s hasta el centro",
+   "paper": "~1.2 (S22)",
+   "model": 2.32,
+   "ok": true,
+   "note": "menos de ~0.5 s sería un enjambre que sigue al actuador sin costo",
+   "seconds": 11.3
   },
   {
    "group": "spin",
@@ -161,7 +341,7 @@
    "model": 2.5,
    "ok": true,
    "note": "",
-   "seconds": 7.3
+   "seconds": 12.5
   },
   {
    "group": "spin",
@@ -170,34 +350,34 @@
    "model": "sí",
    "ok": true,
    "note": "",
-   "seconds": 7.3
+   "seconds": 12.5
   },
   {
    "group": "spin",
    "name": "HT 14 robots a 2.5 Hz: radio de giro (mm)",
    "paper": 4.1,
-   "model": 3.02,
+   "model": 2.41,
    "ok": false,
    "note": "",
-   "seconds": 7.3
+   "seconds": 12.5
   },
   {
    "group": "spin",
    "name": "HT 14 robots a 2.5 Hz: se queda en el centro (deriva, mm)",
    "paper": "~0",
-   "model": 0.32,
+   "model": 0.09,
    "ok": true,
    "note": "",
-   "seconds": 7.3
+   "seconds": 12.5
   },
   {
    "group": "spin",
    "name": "HT 14 robots a 2.5 Hz: apoyado, sin pivotear (z máx, mm)",
    "paper": "≤0.3 (dos apoyos)",
-   "model": 0.16,
+   "model": 0.17,
    "ok": true,
    "note": "",
-   "seconds": 7.3
+   "seconds": 12.5
   },
   {
    "group": "spin",
@@ -206,7 +386,7 @@
    "model": 2.49,
    "ok": true,
    "note": "",
-   "seconds": 8.2
+   "seconds": 9.0
   },
   {
    "group": "spin",
@@ -215,34 +395,34 @@
    "model": "sí",
    "ok": true,
    "note": "",
-   "seconds": 8.2
+   "seconds": 9.0
   },
   {
    "group": "spin",
    "name": "SC 14 robots a 2.5 Hz: radio de giro (mm)",
    "paper": 2.8,
-   "model": 2.44,
+   "model": 2.25,
    "ok": true,
    "note": "",
-   "seconds": 8.2
+   "seconds": 9.0
   },
   {
    "group": "spin",
    "name": "SC 14 robots a 2.5 Hz: se queda en el centro (deriva, mm)",
    "paper": "~0",
-   "model": 0.07,
+   "model": 0.55,
    "ok": true,
    "note": "",
-   "seconds": 8.2
+   "seconds": 9.0
   },
   {
    "group": "spin",
    "name": "SC 14 robots a 2.5 Hz: apoyado, sin pivotear (z máx, mm)",
    "paper": "≤0.3 (dos apoyos)",
-   "model": 0.27,
+   "model": 0.25,
    "ok": true,
    "note": "",
-   "seconds": 8.2
+   "seconds": 9.0
   },
   {
    "group": "spin",
@@ -251,7 +431,7 @@
    "model": 2.5,
    "ok": true,
    "note": "",
-   "seconds": 11.6
+   "seconds": 10.4
   },
   {
    "group": "spin",
@@ -260,25 +440,25 @@
    "model": "sí",
    "ok": true,
    "note": "",
-   "seconds": 11.6
+   "seconds": 10.4
   },
   {
    "group": "spin",
    "name": "FF 14 robots a 2.5 Hz: radio de giro (mm)",
    "paper": 1.9,
-   "model": 1.95,
+   "model": 1.94,
    "ok": true,
    "note": "",
-   "seconds": 11.6
+   "seconds": 10.4
   },
   {
    "group": "spin",
    "name": "FF 14 robots a 2.5 Hz: se queda en el centro (deriva, mm)",
    "paper": "~0",
-   "model": 0.08,
+   "model": 0.11,
    "ok": true,
    "note": "",
-   "seconds": 11.6
+   "seconds": 10.4
   },
   {
    "group": "spin",
@@ -287,25 +467,25 @@
    "model": 0.16,
    "ok": true,
    "note": "",
-   "seconds": 11.6
+   "seconds": 10.4
   },
   {
    "group": "nmax",
    "name": "HT: Nmax a 2.5 Hz",
    "paper": 14,
-   "model": 22,
-   "ok": false,
-   "note": "6:ok 8:ok 10:ok 12:ok 14:ok 16:ok 18:ok 20:ok 22:ok",
-   "seconds": 122.1
+   "model": 14,
+   "ok": true,
+   "note": "6:ok 8:ok 10:ok 12:ok 14:ok 16:roto 18:roto",
+   "seconds": 68.0
   },
   {
    "group": "nmax",
    "name": "SC: Nmax a 2.5 Hz",
    "paper": 18,
-   "model": 16,
-   "ok": true,
-   "note": "10:ok 12:ok 14:ok 16:ok 18:roto 20:roto",
-   "seconds": 85.5
+   "model": 26,
+   "ok": false,
+   "note": "10:ok 12:ok 14:ok 16:ok 18:roto 20:ok 22:roto 24:ok 26:ok",
+   "seconds": 91.8
   },
   {
    "group": "nmax",
@@ -314,16 +494,16 @@
    "model": 32,
    "ok": false,
    "note": "16:ok 18:ok 20:ok 22:ok 24:ok 26:ok 28:ok 30:ok 32:ok",
-   "seconds": 211.8
+   "seconds": 137.9
   },
   {
    "group": "revolve",
    "name": "HT 7 robots a 15 Hz: radio de revolución del extremo (mm)",
    "paper": 7.0,
-   "model": 2.37,
+   "model": 1.68,
    "ok": false,
    "note": "",
-   "seconds": 3.0
+   "seconds": 4.5
   },
   {
    "group": "revolve",
@@ -332,25 +512,25 @@
    "model": "sí",
    "ok": true,
    "note": "",
-   "seconds": 3.0
+   "seconds": 4.5
   },
   {
    "group": "revolve",
    "name": "HT 7 robots a 15 Hz: deriva del centro (mm)",
    "paper": "pocos mm",
-   "model": 0.3,
+   "model": 0.1,
    "ok": true,
    "note": "",
-   "seconds": 3.0
+   "seconds": 4.5
   },
   {
    "group": "revolve",
    "name": "SC 7 robots a 15 Hz: radio de revolución del extremo (mm)",
    "paper": 4.0,
-   "model": 1.78,
+   "model": 1.86,
    "ok": false,
    "note": "",
-   "seconds": 3.4
+   "seconds": 4.4
   },
   {
    "group": "revolve",
@@ -359,25 +539,25 @@
    "model": "sí",
    "ok": true,
    "note": "",
-   "seconds": 3.4
+   "seconds": 4.4
   },
   {
    "group": "revolve",
    "name": "SC 7 robots a 15 Hz: deriva del centro (mm)",
    "paper": "pocos mm",
-   "model": 0.6,
+   "model": 0.7,
    "ok": true,
    "note": "",
-   "seconds": 3.4
+   "seconds": 4.4
   },
   {
    "group": "revolve",
    "name": "FF 7 robots a 15 Hz: radio de revolución del extremo (mm)",
    "paper": 2.2,
-   "model": 1.07,
+   "model": 0.99,
    "ok": false,
    "note": "",
-   "seconds": 6.8
+   "seconds": 4.8
   },
   {
    "group": "revolve",
@@ -386,70 +566,70 @@
    "model": "sí",
    "ok": true,
    "note": "",
-   "seconds": 6.8
+   "seconds": 4.8
   },
   {
    "group": "revolve",
    "name": "FF 7 robots a 15 Hz: deriva del centro (mm)",
    "paper": "pocos mm",
-   "model": 0.2,
+   "model": 0.1,
+   "ok": true,
+   "note": "",
+   "seconds": 4.8
+  },
+  {
+   "group": "pivot",
+   "name": "HT 8 robots a 5 Hz, 3 cm del centro: altura de pivoteo (mm)",
+   "paper": 3.9,
+   "model": 3.92,
    "ok": true,
    "note": "",
    "seconds": 6.8
   },
   {
    "group": "pivot",
-   "name": "HT 8 robots a 5 Hz, 3 cm del centro: altura de pivoteo (mm)",
-   "paper": 3.9,
-   "model": 4.58,
-   "ok": true,
-   "note": "",
-   "seconds": 8.0
-  },
-  {
-   "group": "pivot",
    "name": "HT 8 robots a 5 Hz, 3 cm del centro: velocidad al caminar (mm/s)",
    "paper": 64.0,
-   "model": 57.5,
+   "model": 44.9,
    "ok": true,
    "note": "recorrido del centroide / tiempo",
-   "seconds": 8.0
+   "seconds": 6.8
   },
   {
    "group": "pivot",
    "name": "SC 8 robots a 5 Hz, 3 cm del centro: altura de pivoteo (mm)",
    "paper": 2.9,
-   "model": 1.42,
+   "model": 1.6,
    "ok": false,
    "note": "",
-   "seconds": 16.9
+   "seconds": 6.7
   },
   {
    "group": "pivot",
    "name": "SC 8 robots a 5 Hz, 3 cm del centro: velocidad al caminar (mm/s)",
    "paper": 34.0,
-   "model": 24.1,
+   "model": 22.6,
    "ok": true,
    "note": "recorrido del centroide / tiempo",
-   "seconds": 16.9
+   "seconds": 6.7
   },
   {
    "group": "pivot",
    "name": "FF 8 robots a 5 Hz, 3 cm del centro: altura de pivoteo (mm)",
    "paper": 2.2,
-   "model": 1.58,
-   "ok": true,
+   "model": 1.16,
+   "ok": false,
    "note": "",
-   "seconds": 14.0
+   "seconds": 8.8
   },
   {
    "group": "pivot",
    "name": "FF 8 robots a 5 Hz, 3 cm del centro: velocidad al caminar (mm/s)",
    "paper": 28.0,
-   "model": 22.3,
+   "model": 17.3,
    "ok": true,
    "note": "recorrido del centroide / tiempo",
-   "seconds": 14.0
+   "seconds": 8.8
   },
   {
    "group": "orbit",
@@ -458,25 +638,25 @@
    "model": "100%",
    "ok": true,
    "note": "2 semillas",
-   "seconds": 279.8
+   "seconds": 188.7
   },
   {
    "group": "orbit",
    "name": "arrastre orbital a 1.0 Hz: radio (mm)",
    "paper": 27.5,
-   "model": 26.4,
-   "ok": true,
+   "model": 25.1,
+   "ok": false,
    "note": "",
-   "seconds": 279.8
+   "seconds": 188.7
   },
   {
    "group": "orbit",
-   "name": "el enjambre se parte en dos, uno por imán",
-   "paper": "sí",
+   "name": "24 FF: el enjambre se parte en dos, uno por imán",
+   "paper": "sí (con 200)",
    "model": "no",
    "ok": false,
-   "note": "",
-   "seconds": 279.8
+   "note": "un enjambre chico suele irse entero a un imán; con 100 ver el grupo transition",
+   "seconds": 188.7
   },
   {
    "group": "orbit",
@@ -485,16 +665,16 @@
    "model": "100%",
    "ok": true,
    "note": "2 semillas",
-   "seconds": 279.8
+   "seconds": 188.7
   },
   {
    "group": "orbit",
    "name": "arrastre orbital a 2.5 Hz: radio (mm)",
    "paper": 28.6,
-   "model": 26.8,
-   "ok": true,
+   "model": 26.4,
+   "ok": false,
    "note": "",
-   "seconds": 279.8
+   "seconds": 188.7
   },
   {
    "group": "orbit",
@@ -503,16 +683,16 @@
    "model": "100%",
    "ok": true,
    "note": "2 semillas",
-   "seconds": 279.8
+   "seconds": 188.7
   },
   {
    "group": "orbit",
    "name": "arrastre orbital a 4.0 Hz: radio (mm)",
    "paper": 29.5,
-   "model": 28.2,
-   "ok": true,
+   "model": 34.0,
+   "ok": false,
    "note": "",
-   "seconds": 279.8
+   "seconds": 188.7
   },
   {
    "group": "orbit",
@@ -521,25 +701,34 @@
    "model": "100%",
    "ok": true,
    "note": "2 semillas",
-   "seconds": 279.8
+   "seconds": 188.7
   },
   {
    "group": "orbit",
    "name": "arrastre orbital a 6.0 Hz: radio (mm)",
    "paper": 30.1,
-   "model": 28.9,
+   "model": 42.3,
+   "ok": false,
+   "note": "",
+   "seconds": 188.7
+  },
+  {
+   "group": "orbit",
+   "name": "arrastre orbital a 8 Hz: se pierde (>7 Hz)",
+   "paper": "se pierde",
+   "model": "siguen 0%",
    "ok": true,
    "note": "",
-   "seconds": 279.8
+   "seconds": 188.7
   },
   {
    "group": "orbit",
    "name": "arrastre orbital a 9 Hz: se pierde (>7 Hz)",
    "paper": "se pierde",
-   "model": "siguen 100%",
-   "ok": false,
+   "model": "siguen 0%",
+   "ok": true,
    "note": "",
-   "seconds": 279.8
+   "seconds": 188.7
   },
   {
    "group": "orbit",
@@ -548,97 +737,97 @@
    "model": 898,
    "ok": true,
    "note": "sale del radio si sigue al imán",
-   "seconds": 279.8
+   "seconds": 188.7
   },
   {
    "group": "weak",
    "name": "campo estático débil (42 mm), robot solo a 20 mm del eje: cuánto se desliza en 2 s (mm)",
    "paper": "~0 (motor parado)",
-   "model": 0.6,
+   "model": 0.4,
    "ok": true,
    "note": "máximo entre HT y FF",
-   "seconds": 4.5
+   "seconds": 1.9
   },
   {
    "group": "weak",
    "name": "campo estático débil (42 mm), robot solo a 40 mm del eje: cuánto se desliza en 2 s (mm)",
    "paper": "~0 (motor parado)",
-   "model": 5.7,
-   "ok": false,
+   "model": 2.2,
+   "ok": true,
    "note": "máximo entre HT y FF",
-   "seconds": 4.5
+   "seconds": 1.9
   },
   {
    "group": "weak",
    "name": "campo estático débil (42 mm), robot solo a 60 mm del eje: cuánto se desliza en 2 s (mm)",
    "paper": "~0 (motor parado)",
-   "model": 33.6,
+   "model": 24.0,
    "ok": false,
    "note": "máximo entre HT y FF",
-   "seconds": 4.5
+   "seconds": 1.9
   },
   {
    "group": "throw",
    "name": "HT 7 a 15 Hz: velocidad máxima de un robot (mm/s)",
    "paper": 648,
-   "model": 436,
-   "ok": true,
+   "model": 245,
+   "ok": false,
    "note": "",
-   "seconds": 7.9
+   "seconds": 3.3
   },
   {
    "group": "throw",
    "name": "HT 7 a 15 Hz: altura máxima (mm)",
    "paper": 12.4,
-   "model": 2.7,
+   "model": 1.71,
    "ok": false,
    "note": "en el paper, por encima de un obstáculo de 7 mm, que acá no hay",
-   "seconds": 7.9
+   "seconds": 3.3
   },
   {
    "group": "swarm",
    "name": "HT 200 a 10 Hz: vecinos por robot",
    "paper": 2.5,
-   "model": 2.43,
+   "model": 3.05,
    "ok": true,
    "note": "",
-   "seconds": 177.4
+   "seconds": 154.3
   },
   {
    "group": "swarm",
    "name": "HT 200 a 10 Hz: cantidad de ensambles",
    "paper": 19,
-   "model": 30,
-   "ok": false,
+   "model": 19,
+   "ok": true,
    "note": "",
-   "seconds": 177.4
+   "seconds": 154.3
   },
   {
    "group": "swarm",
    "name": "HT 200 a 10 Hz: robots que se van a >15 mm del centro",
    "paper": "~0 (enjambre en el centro)",
-   "model": "3%",
+   "model": "0%",
    "ok": true,
-   "note": "deriva del centroide 0.3 mm",
-   "seconds": 177.4
+   "note": "deriva del centroide 0.1 mm",
+   "seconds": 154.3
   },
   {
    "group": "swarm",
    "name": "SC 200 a 10 Hz: vecinos por robot",
    "paper": 4.1,
-   "model": 5.55,
-   "ok": false,
+   "model": 4.51,
+   "ok": true,
    "note": "",
-   "seconds": 341.9
+   "seconds": 245.4
   },
   {
    "group": "swarm",
    "name": "SC 200 a 10 Hz: cantidad de ensambles",
    "paper": 1,
-   "model": 6,
-   "ok": false,
+   "model": 3,
+   "ok": true,
    "note": "",
-   "seconds": 341.9
+   "seconds": 245.4
   },
   {
    "group": "swarm",
@@ -646,17 +835,17 @@
    "paper": "~0 (enjambre en el centro)",
    "model": "0%",
    "ok": true,
-   "note": "deriva del centroide 0.1 mm",
-   "seconds": 341.9
+   "note": "deriva del centroide 0.2 mm",
+   "seconds": 245.4
   },
   {
    "group": "swarm",
    "name": "FF 200 a 10 Hz: vecinos por robot",
    "paper": 3.0,
-   "model": 3.06,
+   "model": 3.11,
    "ok": true,
    "note": "",
-   "seconds": 252.9
+   "seconds": 158.2
   },
   {
    "group": "swarm",
@@ -665,7 +854,7 @@
    "model": 11,
    "ok": false,
    "note": "",
-   "seconds": 252.9
+   "seconds": 158.2
   },
   {
    "group": "swarm",
@@ -673,8 +862,8 @@
    "paper": "~0 (enjambre en el centro)",
    "model": "0%",
    "ok": true,
-   "note": "deriva del centroide 0.5 mm",
-   "seconds": 252.9
+   "note": "deriva del centroide 0.1 mm",
+   "seconds": 158.2
   }
  ],
  "not_modelled": [
