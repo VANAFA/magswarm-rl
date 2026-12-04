@@ -37,7 +37,7 @@ SEMILLA_EVAL = 10_000  # todos los algoritmos del grupo evalúan sobre los mismo
 
 def crear_entorno(tarea, n):
     # La observación es un Dict (achieved_goal, desired_goal, observation): como un struct de C con 3 campos.
-    # FlattenObservation lo aplana a un vector de 18 números, que es lo que entra a la red.
+    # FlattenObservation lo aplana a un solo vector (445 números en Llevar), que es lo que entra a la red.
     extra = {"n_particles": n} if tarea == "gather" else {}  # en Juntar hay que decir cuántos robots
     return lambda: FlattenObservation(make_env(tarea, **extra))
 
@@ -53,7 +53,7 @@ def capa(entrada, salida, ganancia):
 class ActorCritico(nn.Module):
     """Dos redes separadas con la misma entrada.
 
-    - Actor: devuelve la media de cada una de las 8 acciones. La acción se sortea de una gaussiana con esa
+    - Actor: devuelve la media de cada una de las 4 acciones. La acción se sortea de una gaussiana con esa
       media y un desvío exp(log_std) que también se aprende. A diferencia de CartPole (acciones discretas,
       una probabilidad por acción), acá cada acción es un número continuo.
     - Crítico: devuelve V(s), el retorno que espera obtener desde el estado s.
@@ -75,7 +75,7 @@ class ActorCritico(nn.Module):
         dist = torch.distributions.Normal(self.actor(obs), self.log_std.exp())
         if accion is None:
             accion = dist.sample()
-        # Las 8 acciones se sortean independientes: la log-probabilidad conjunta es la suma de las 8.
+        # Las 4 acciones se sortean independientes: la log-probabilidad conjunta es la suma de las 4.
         return accion, dist.log_prob(accion).sum(-1), dist.entropy().sum(-1), self.valor(obs)
 
 
@@ -122,7 +122,7 @@ def main():
     envs = gym.vector.AsyncVectorEnv([crear_entorno(a.tarea, a.n)] * a.n_entornos, autoreset_mode=MISMO_PASO)
     envs_eval = gym.vector.AsyncVectorEnv([crear_entorno(a.tarea, a.n)] * a.eval_episodios, autoreset_mode=MISMO_PASO)
 
-    # Las posiciones vienen en [0, 6] y el resto en [-1, 1]: llevamos todo a [-1, 1] con los límites del espacio.
+    # Las posiciones vienen en mm, en [0, 120], y el resto en [-1, 1]: llevamos todo a [-1, 1] con los límites del espacio.
     bajo, alto = envs.single_observation_space.low, envs.single_observation_space.high
     def normalizar(obs):
         return torch.as_tensor(2.0 * (obs - bajo) / (alto - bajo) - 1.0, dtype=torch.float32)
