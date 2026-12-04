@@ -27,8 +27,8 @@ Orden de ejecución: 01 → 02 → 03 → 04 → 05 → 06 → 07. Las etapas 04
 | Etapa | Estado | Responsable |
 |-------|--------|-------------|
 | 01_propuesta | borrador listo para revisión del equipo | todos |
-| 02_modelo_fisico | pendiente | Persona A |
-| 03_entorno | implementado con IA, pendiente review gate (`output/reporte_entorno.md`) | Persona A |
+| 02_modelo_fisico | `modelo_fisico.md` y figuras de la física (03/12), pendiente review gate | Nallib (A) |
+| 03_entorno | física del 01/12 en main (03/12), congelada; pendiente review gate (`output/reporte_entorno.md`) | Nallib (A) |
 | 04_tareas_recompensas | pendiente | Persona C |
 | 05_entrenamiento | pendiente | Persona B |
 | 06_evaluacion | pendiente | Persona C |

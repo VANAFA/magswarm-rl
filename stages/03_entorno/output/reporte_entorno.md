@@ -1,6 +1,7 @@
 # Reporte de la etapa 03 — Entorno
 
-Borrador hecho con asistencia de IA (ver `shared/declaracion_ia.md`). Última actualización: 2026-12-01.
+Borrador hecho con asistencia de IA (ver `shared/declaracion_ia.md`). Última actualización: 2026-12-03 (paso
+compilado, velocidad, baselines con la física del 01/12 y tests). La física es la del 2026-12-01.
 Pendiente del review gate.
 
 ## Historia de los pedidos del equipo
@@ -242,11 +243,17 @@ reentrenar.
 
 ### Límites conocidos
 
-- **Velocidad del simulador** (un proceso, Ryzen 7 5700, 2026-12-01): 219 pasos de control por segundo con 1
-  robot, 23.5 con 10 y 10 con 40. La meta de la etapa (2000 con 10) queda lejos. El 55 % del tiempo es `mj_step`
-  (500 pasos de MuJoCo de 0.1 ms por paso de control) y el 34 % las fuerzas magnéticas (el jacobiano del campo se
-  saca por diferencias finitas: 6 evaluaciones extra por imán y robot). Caminos: jacobiano analítico del cuboide,
-  `sim_dt` mayor con `field_every` menor (pide revisar la estabilidad y recalibrar el contacto) y SAC en GPU.
+- **Velocidad del simulador** (un proceso, Ryzen 7 5700, máquina cargada, 2026-12-03): 379 pasos de control por
+  segundo con 1 robot, 176 con 3, 105 con 5 y 28 con 10 (antes del paso compilado: 264 / 143 / 92 / 27). La meta de
+  la etapa (2000 con 10) queda lejos.
+  - **Paso compilado (2026-12-03).** `World.step` corre el actuador y las fuerzas en una sola llamada a numba por
+    actualización del campo (`advance_chunk`), en vez de ~20 llamadas de Python. Da bit a bit lo mismo que antes
+    (9 escenarios comparados y `test_compiled_step_is_bit_identical_to_the_python_reference`): las curvas del 01/12
+    siguen valiendo. Gana 44 % con 1 robot, 23 % con 3, 13 % con 5 y 5 % con 10.
+  - Lo que queda es MuJoCo: 60–80 % del tiempo (500 pasos de 0.1 ms por paso de control, con los contactos entre
+    robots). Acelerarlo pide `sim_dt` mayor o menos iteraciones del solver, o sea cambiar la física y reentrenar.
+    El jacobiano analítico del cuboide ahorraría parte del ~20 % restante, pero cambia los resultados en el sexto
+    decimal: no vale la pena con la física congelada.
 - **Supuestos sin dato del paper:** tamaño de la placa y su borde, rampa del motor, velocidades del stage en x/y.
 
 ## Observación y tareas
@@ -261,17 +268,19 @@ reentrenar.
 
 ## Tests
 
-`SDL_VIDEODRIVER=dummy .venv/bin/python -m pytest -q` da **32 tests en verde** (~20 s). Los nuevos fijan las
-fuerzas de contacto entre robots contra el prisma uniformemente imantado.
+`SDL_VIDEODRIVER=dummy .venv/bin/python -m pytest -q` da **34 tests en verde** (~25 s). Los del 01/12 fijan las
+fuerzas de contacto entre robots contra el prisma uniformemente imantado; los del 03/12, la equivalencia del paso
+compilado y la convergencia con la mitad del paso de tiempo.
 
 - **Campo:** igual a Magpylib, jacobiano igual a la derivada, B_max de la Fig. S19, el perfil de la Fig. 5A y la
   Fig. S4.
 - **Actuador:** el motor rampea y gira sólo en sentido horario. El stage respeta velocidad, aceleración y
-  recorrido.
+  recorrido. El paso compilado es bit a bit el lazo en Python.
 - **Fuerzas:** F = ∇(m·B + χB²/2). Las fuerzas entre robots se cancelan. HT atrae punta con punta. Las cuatro
   uniones de la tabla de arriba, dentro del 20 % del prisma.
 - **Comportamiento:**
-  - El arrastre orbital sigue a 1 Hz con un radio de 22 a 30 mm y se pierde a 9 Hz.
+  - El arrastre orbital sigue a 1 Hz con un radio de 22 a 30 mm y se pierde a 9 Hz. Con la mitad del paso de
+    MuJoCo el radio cambia menos de 5 %.
   - Los ensambles giran a 2.5 Hz en el lugar.
   - Los robots no salen de la mesa con acciones aleatorias.
 - **Entorno:** `check_env`, espacios, observación independiente de N, determinismo, HER (incluido el
@@ -279,19 +288,23 @@ fuerzas de contacto entre robots contra el prisma uniformemente imantado.
 
 ## Baselines
 
-Medidos con la física del 12/11 (300 pasos = 15 s); con la física del 01/12 hay que volver a medirlos:
+Medidos el 2026-12-03 con la física del 01/12 y el protocolo de `_config/equipo.md`: 5 tandas de 20 episodios
+(semillas 10.000 + 20·k a 10.019 + 20·k), 300 pasos = 15 s:
 
-| Tarea | Éxito | Nota |
-|---|---|---|
-| N0 reach | 6/6 | ~9 s por episodio: lleva al robot con el imán más cercano (arrastre) |
-| N2 gather (N = 10 y 14) | 0/6 | 50–86 % adentro: el otro imán, a 59 mm, se lleva su parte del enjambre |
+| Tarea | Éxito por tanda | Media | Nota |
+|---|---|---|---|
+| N0 Llevar | 90 / 95 / 85 / 95 / 95 % | 92 % | mediana de 53–108 pasos (2.7–5.4 s) hasta el éxito: lleva al robot con el imán más cercano (arrastre) |
+| N2 Juntar, 3 robots | 25 / 15 / 35 / 50 / 25 % | 30 % | CSV en `stages/05_entrenamiento/output/experimentos_extra/baseline_fisica_0112/` (rama `algo-nallib`) |
+| N2 Juntar, 5 robots | 10 / 10 / 15 / 10 / 5 % | 10 % | ídem. Cuando falla, deja el enjambre partido entre los dos imanes |
+
+Las líneas de base de `algo-joaco` (97 / 34 / 14 %) son de la física del 20/11.
 
 ## Problemas aguas arriba
 
 - **Etapa 01:** la propuesta habla de fuentes móviles y partículas blandas. Hay que actualizarla con el
   actuador y los robots del paper. No la edité porque es output de otra etapa.
-- **Etapa 02:** `modelo_fisico.md` no existe. Este reporte y los docstrings de `physics.py` y `field.py`
-  documentan el modelo. Falta que Persona A lo valide.
+- **Etapa 02:** `modelo_fisico.md` existe desde el 2026-12-03 (`stages/02_modelo_fisico/output/`), con las
+  figuras de la física. Falta su review gate.
 - **Etapa 04:** los radios y tolerancias de N0/N2 (en mm) se eligieron a mano. El criterio de éxito de N2
   conviene revisarlo con la física real.
 - **Etapa 05:** las curvas del protocolo de comparación (`_config/equipo.md`) hechas con la física anterior no
