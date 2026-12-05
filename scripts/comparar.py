@@ -8,6 +8,7 @@ Para cada algoritmo toma el % de éxito al final del entrenamiento (la última f
 Uso (desde TP_FInal):
     ../.venv-linux/bin/python scripts/comparar.py
     ../.venv-linux/bin/python scripts/comparar.py --algoritmos ppo_propio sac sac_her baseline
+    ../.venv-linux/bin/python scripts/comparar.py --curvas stages/05_entrenamiento/output/curvas/n3   # Juntar, 3 robots
 
 Entrada: stages/05_entrenamiento/output/curvas/<algoritmo>_s<k>.csv, un archivo por corrida. En el controlador a mano
 (baseline) cada "corrida" es una tanda distinta de 20 episodios, porque no entrena.
@@ -41,7 +42,7 @@ def cargar(carpeta, elegidos):
     """{algoritmo: array (corridas, 1)} con el éxito final en [0, 1]. rliable pide (corridas, tareas): hay una tarea."""
     finales = defaultdict(list)
     for archivo in sorted(carpeta.glob("*_s*.csv")):
-        m = re.fullmatch(r"(.+)_s(\d+)\.csv", archivo.name)
+        m = re.fullmatch(r"(.+?)(?:_gather)?_s(\d+)\.csv", archivo.name)  # en Juntar el nombre lleva _gather
         if m and (not elegidos or m[1] in elegidos):
             with archivo.open() as f:
                 finales[m[1]].append(float(list(csv.DictReader(f))[-1]["exito"]) / 100)
