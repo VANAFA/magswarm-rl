@@ -33,8 +33,8 @@ from rliable import library as rly, metrics, plot_utils
 
 RAIZ = Path(__file__).resolve().parent.parent
 CONTROLADOR = "baseline"
-NOMBRES = {"ppo_propio": "PPO propio", "sac": "SAC", "sac_her": "SAC + HER", "sac_sparse": "SAC rala sin HER",
-           CONTROLADOR: "Controlador a mano"}
+NOMBRES = {"ppo_propio": "PPO propio", "ppo_sb3": "PPO de SB3", "sac": "SAC", "sac_her": "SAC + HER",
+           "sac_sparse": "SAC rala sin HER", CONTROLADOR: "Controlador a mano"}
 
 
 def cargar(carpeta, elegidos):
