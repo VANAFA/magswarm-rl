@@ -4,10 +4,10 @@ The paper simulates this field with Magpylib (Fig. S20, refs 3-4 of its SI); thi
 analytic model (a uniformly polarised cuboid) in numba so the simulator can call it every few microseconds,
 and the tests check it against Magpylib itself.
 
-Geometry read from Fig. S20 (the text gives no dimensions): blocks 30 mm wide and 20 mm tall, centres at
-+-39 mm from the shaft, polarised vertically with opposite signs (one north up, one south up). The depth
-along the bar's normal is not visible: assumed 30 mm (square footprint). The polarisation ``J`` is fitted so
-that ``B_max`` on the table is 260 mT at the 13 mm gap (Fig. S19).
+Two blocks polarised vertically with opposite signs (one north up, one south up), as drawn in Fig. S20. The paper
+gives no dimensions (Fig. S20 draws blocks of ~30 x 20 mm with centres ~40 mm from the shaft): the block size, the
+shaft-to-centre distance and the polarisation are fitted to the measured fields and to the orbit of Fig. S23
+(``physics.PhysicsParams``; ``stages/03_entorno/output/reporte_entorno.md`` discusses the fit and what it misses).
 
 Units: mm and mT. Table surface at z = 0; the magnets' top faces sit at z = -gap.
 """

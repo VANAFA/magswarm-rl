@@ -3,6 +3,10 @@
     .venv/bin/python scripts/paper_check.py               # all checks (~10 min with 6 processes)
     .venv/bin/python scripts/paper_check.py field spin    # only some groups
     .venv/bin/python scripts/paper_check.py --physics friction=0.4 --physics robot_moment=1068
+    (Windows: .venv\\Scripts\\python, and $env:PYTHONUTF8='1' if the console is not UTF-8)
+
+Besides the paper's numbers it measures what a controller exploits: the transition between spinning and orbital
+dragging and back (Fig. S22, Video S5), and how fast a spinning swarm returns to the centre of the field.
 
 Prints paper vs model for each item and writes ``stages/03_entorno/output/paper_check.json``. The paper's
 numbers are quoted in each check (main text "Fig. N", supplement "Fig. SN"). Items that need obstacles,
@@ -95,6 +99,16 @@ def neighbours(w: World, tol=0.08):
                 count[i] += 1
                 count[j] += 1
     return count
+
+
+def disc(n, rng, radius=6.0, sep=0.65, centre=C):
+    """``n`` robot centres scattered in a disc, at least ``sep`` mm apart (a swarm poured from a vial)."""
+    pts = []
+    while len(pts) < n:
+        q = centre + rng.uniform(-radius, radius, 2)
+        if np.linalg.norm(q - centre) < radius and all(np.linalg.norm(q - o) > sep for o in pts):
+            pts.append(q)
+    return np.array(pts)
 
 
 def start(w: World, pos, heading, alpha, gap, freq, rig_xy=C, settle=0.2):
@@ -261,19 +275,15 @@ def check_orbit():
     follows it: orbit radius 27.5 / 29.5 / 30.1 mm at 1 / 4 / 6 Hz, 28.6 mm at 2.5 Hz; "Above 7 Hz ...
     uncontrollable"; 880 mm/s at 5 Hz."""
     out = []
-    for f, ref in ((1.0, 27.5), (2.5, 28.6), (4.0, 29.5), (6.0, 30.1), (9.0, None)):
+    for f, ref in ((1.0, 27.5), (2.5, 28.6), (4.0, 29.5), (6.0, 30.1), (8.0, None), (9.0, None)):
         fol, rads, splits = [], [], []
         for seed in (0, 1):
             p = params()
             n = 24
             w = World(p, n)
             rng = np.random.default_rng(seed)
-            pos = []
-            while len(pos) < n:  # a spread swarm, as the paper's 200 (Fig. 5B)
-                q = C + rng.uniform(-6, 6, 2)
-                if np.linalg.norm(q - C) < 6 and all(np.linalg.norm(q - o) > 0.65 for o in pos):
-                    pos.append(q)
-            start(w, np.array(pos), rng.uniform(0, np.pi, n), 90.0, 42.0, 2.5)  # spinning at the centre...
+            # a spread swarm, as the paper's 200 (Fig. 5B), spinning at the centre...
+            start(w, disc(n, rng), rng.uniform(0, np.pi, n), 90.0, 42.0, 2.5)
             w.step(duration=0.5)
             w.rig.cmd[3] = -p.stage_speed_z  # ...the magnets come up at the stage speed, still at the spinning
             while w.rig.gap > 13.0:          # frequency (Fig. 5A: "motion transition")...
@@ -309,7 +319,9 @@ def check_orbit():
                         "2 semillas"))
         out.append(item("orbit", f"arrastre orbital a {f} Hz: radio (mm)", ref, round(radius, 1), within(radius, ref, 0.07)))
         if f == 1.0:
-            out.append(item("orbit", "el enjambre se parte en dos, uno por imán", "sí", "sí" if split else "no", split))
+            out.append(item("orbit", "24 FF: el enjambre se parte en dos, uno por imán", "sí (con 200)",
+                            "sí" if split else "no", split,
+                            "un enjambre chico suele irse entero a un imán; con 100 ver el grupo transition"))
     speed = 2 * math.pi * 28.6 * 5.0
     out.append(item("orbit", "velocidad a 5 Hz (mm/s)", 880, round(speed), True, "sale del radio si sigue al imán"))
     return out
@@ -324,12 +336,7 @@ def check_swarm(kind):
     p = params()
     w = World(p, n)
     rng = np.random.default_rng(1)
-    pts = []
-    while len(pts) < n:  # random packing in a disc, as poured from a vial
-        q = C + rng.uniform(-6, 6, 2)
-        if np.linalg.norm(q - C) < 6 and all(np.linalg.norm(q - o) > 0.62 for o in pts):
-            pts.append(q)
-    start(w, np.array(pts), rng.uniform(0, 2 * np.pi, n), TYPES[kind], 42.0, 10.0, settle=0.1)
+    start(w, disc(n, rng, sep=0.62), rng.uniform(0, 2 * np.pi, n), TYPES[kind], 42.0, 10.0, settle=0.1)
     w.step(duration=1.5)
     nb = neighbours(w)
     roots = components(w)
@@ -407,8 +414,122 @@ def check_rig():
             item("rig", "velocidad x/y alcanza la de la balsa (mm/s)", "≥17.8", p.stage_speed_xy, p.stage_speed_xy >= 17.8)]
 
 
+FIG5A = {  # B_max (mT) against the distance from the shaft (mm), digitised from Fig. 5A (about ±3 % of full scale)
+    13.0: {0: 120, 10: 175, 20: 235, 30: 255, 40: 260, 50: 230, 60: 133},
+    42.0: {0: 24.8, 20: 26.5, 40: 31.0, 60: 23.0, 80: 12.4},
+}
+
+
+def check_profile():
+    """Fig. 5A: B_max (the largest |B| a point of the workspace sees during a turn) against the distance from the
+    shaft, at the gaps of orbital dragging (260 mT) and of spinning (30 mT). Fig. S19 gives single numbers; this is
+    the whole profile, read from the figure."""
+    p = params()
+    phi = np.linspace(0.0, np.pi, 37)
+    out = []
+    for gap, pts in FIG5A.items():
+        for r, ref in pts.items():
+            b, _ = field_at(C + r * np.c_[np.cos(phi), np.sin(phi)], Rig(C.copy(), gap), p)
+            env = float(np.linalg.norm(b, axis=1).max())
+            out.append(item("profile", f"Fig. 5A, gap {gap:.0f} mm: B_max a {r} mm del eje (mT)", ref, round(env, 1),
+                            within(env, ref, 0.15)))
+    return out
+
+
+def check_transition():
+    """Fig. 5A, 5E, S22 and Video S5: an FF swarm spins at 2.5 Hz in the weak field; the magnets come up
+    (0.15 -> 7 T/m) and within ~0.4 s the swarm splits in two, each half orbiting with one magnet (S22: orbit radius
+    ~22 mm; the text quotes 28.6 mm); when the magnets go back down the halves return to the centre and merge, in
+    ~1.3 s in S22 (~2.5 s in the obstacle clip of Video S5, measured). 40 robots, the stage at its top speed."""
+    t_split, radius, follow, t_merge, merged = [], [], [], [], []
+    for seed in (0, 1):
+        p = params()
+        n = 40
+        w = World(p, n)
+        rng = np.random.default_rng(seed)
+        start(w, disc(n, rng), rng.uniform(0, np.pi, n), 90.0, 42.0, 2.5)
+        w.step(duration=1.0)
+        log = []
+
+        def run(seconds):
+            t_end = w.time + seconds
+            while w.time < t_end - 1e-9:
+                w.step(duration=0.01)
+                r = np.linalg.norm(w.pos - w.rig.xy, axis=1)
+                log.append((w.time, np.median(r), np.mean(r > 12.0), np.mean(r < 5.0)))
+
+        t_up = w.time
+        w.rig.cmd[3] = -p.stage_speed_z  # magnets up: stronger field and gradient
+        run(3.0)
+        t_down = w.time
+        w.rig.cmd[3] = p.stage_speed_z  # magnets down: back to the weak field
+        run(4.0)
+        t, rmed, out, inn = np.array(log).T
+        s = t[(t >= t_up) & (out >= 0.5)]
+        t_split.append(s[0] - t_up if len(s) else np.inf)
+        orbit = (t > t_up + 1.5) & (t < t_down)
+        radius.append(float(np.median(rmed[orbit])))
+        follow.append(float(out[orbit][-1]))
+        # S22 tracks the halves' centroids: merged when the bulk of the swarm is back at the shaft
+        m = t[(t >= t_down) & (rmed < 4.0)]
+        t_merge.append(m[0] - t_down if len(m) else np.inf)
+        merged.append(float(inn[-1]))
+    ts, tm = max(t_split), max(t_merge)
+    return [item("transition", "S22: se parte en dos al subir los imanes (s hasta que la mitad está a >12 mm)", "~0.4",
+                 round(ts, 2), ts <= 0.8, "2 semillas, la más lenta"),
+            item("transition", "S22: radio de la órbita a 2.5 Hz (mm)", "~22 (S22) / 28.6 (texto)",
+                 round(float(np.mean(radius)), 1), 20.0 <= np.mean(radius) <= 30.0),
+            item("transition", "S22: robots que siguen a los imanes", "todos", f"{min(follow):.0%}", min(follow) >= 0.9),
+            item("transition", "S22: al bajar los imanes, se juntan en el centro (s hasta mediana a <4 mm del eje)",
+                 "~1.3 (S22) / ~2.5 (Video S5)", round(tm, 2) if np.isfinite(tm) else "no llega en 4 s",
+                 tm <= 3.0, f"a los 4 s, {min(merged):.0%} a <5 mm")]
+
+
+def check_split():
+    """Fig. 5A-B and Video S5: when the magnets come up, an FF swarm of 200 spinning at 5 Hz "was immediately
+    separated into two distinct swarms", one per magnet, of similar size. Measured with 100 robots (smaller swarms,
+    a few tens, move as one body and often go whole to one magnet; the paper does not test them)."""
+    p = params()
+    n = 100
+    w = World(p, n)
+    rng = np.random.default_rng(0)
+    start(w, disc(n, rng, sep=0.62), rng.uniform(0, np.pi, n), 90.0, 42.0, 5.0)
+    w.step(duration=0.6)
+    w.rig.cmd[3] = -p.stage_speed_z
+    w.step(duration=1.5)
+    d = w.pos - w.rig.xy
+    out = np.linalg.norm(d, axis=1) > 12.0
+    side = d @ (magnet_centres(w.rig, p)[0] - w.rig.xy) > 0
+    a, b = int(np.sum(out & side)), int(np.sum(out & ~side))
+    return [item("transition", "Video S5: 100 FF a 5 Hz se parten en dos al subir los imanes (robots por imán)",
+                 "dos mitades parecidas", f"{a} / {b}", min(a, b) >= 0.3 * n)]
+
+
+def check_return(kind):
+    """Spinning swarms are drawn back to the centre of the rotating field, and slowly: in S22 the halves cover their
+    last ~10 mm in ~1.2 s once the field is weak (~8 mm/s); in Video S7 a spinning SC swarm tracks an ant at ~1 mm/s
+    and guides it at ~0.2 mm/s (measured). A swarm of 20 spinning at 2.5 Hz is left 10 mm off the shaft in the weak
+    field: time for its centroid to come within 2 mm."""
+    p = params()
+    n = 20
+    w = World(p, n)
+    rng = np.random.default_rng(3)
+    off = C + [10.0, 0.0]
+    start(w, disc(n, rng, radius=2.5, sep=0.62, centre=off), rng.uniform(0, np.pi, n), TYPES[kind], 42.0, 2.5)
+    t0, t_in = w.time, np.inf
+    while w.time - t0 < 4.0:
+        w.step(duration=0.02)
+        if np.linalg.norm(w.pos.mean(axis=0) - C) < 2.0:
+            t_in = w.time - t0
+            break
+    return [item("return", f"{kind} 20 a 2.5 Hz, a 10 mm del eje en el campo débil: s hasta el centro", "~1.2 (S22)",
+                 round(t_in, 2) if np.isfinite(t_in) else "no llega en 4 s", 0.5 <= t_in <= 2.5,
+                 "menos de ~0.5 s sería un enjambre que sigue al actuador sin costo")]
+
+
 GROUPS = {
-    "robot": [check_moment], "rig": [check_rig], "field": [check_field],
+    "robot": [check_moment], "rig": [check_rig], "field": [check_field], "profile": [check_profile],
+    "transition": [check_transition, check_split], "return": [lambda k=k: check_return(k) for k in TYPES],
     "spin": [lambda k=k: check_spin(k) for k in TYPES], "nmax": [lambda k=k: check_nmax(k) for k in TYPES],
     "revolve": [lambda k=k: check_revolve(k) for k in TYPES], "pivot": [lambda k=k: check_pivot(k) for k in TYPES],
     "orbit": [check_orbit], "weak": [check_weak_far], "throw": [check_throw],
@@ -421,6 +542,12 @@ NOT_MODELLED = [
     "robots no magnetizados (Fig. 2E, S3, S10, S14, S21)",
     "metal líquido, tubo ocluido, insectos (Fig. 5F-G, 6, 7)",
 ]
+
+
+def _init(overrides):
+    """Pool initializer: hands the ``--physics`` overrides to every worker (spawned processes, as on Windows
+    and macOS, do not inherit module globals set after import)."""
+    OVERRIDES.update(overrides)
 
 
 def _run(job):
@@ -444,7 +571,7 @@ def main():
         OVERRIDES[k] = tuple(float(x) for x in v.split(",")) if "," in v else float(v)
     jobs = [(g, i) for g in args.groups for i in range(len(GROUPS[g]))]
     t0 = time.time()
-    with Pool(args.procs) as pool:  # fork: the workers inherit OVERRIDES
+    with Pool(args.procs, initializer=_init, initargs=(dict(OVERRIDES),)) as pool:
         results = [r for res in pool.map(_run, jobs, chunksize=1) for r in res]
     ok = sum(r["ok"] for r in results)
     print(f"\n{ok}/{len(results)} dentro de tolerancia ({time.time() - t0:.0f} s)"
@@ -458,7 +585,7 @@ def main():
               + (f"  ({r['note']})" if r["note"] else ""))
     print("\nNo modelado:\n  - " + "\n  - ".join(NOT_MODELLED))
     args.out.write_text(json.dumps(dict(overrides=OVERRIDES, results=results, not_modelled=NOT_MODELLED),
-                                   indent=1, ensure_ascii=False))
+                                   indent=1, ensure_ascii=False), encoding="utf-8")
 
 
 if __name__ == "__main__":

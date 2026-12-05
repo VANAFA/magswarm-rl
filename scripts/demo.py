@@ -37,7 +37,7 @@ def keyboard_action(keys, freq):
 
 def load(path):
     """Build an env from the sandbox YAML; an unknown key in ``physics`` raises a TypeError naming it."""
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
     scene = cfg["scene"]
     env = make_env(scene["task"], physics=PhysicsParams(**cfg["physics"]), n_particles=scene["n_particles"],
