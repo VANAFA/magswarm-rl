@@ -95,5 +95,6 @@ La comparación en Juntar no es pareja en todo: PPO usa la recompensa densa y lo
 ajustar, y SAC + HER la recompensa rala. Falta el PPO de SB3 en Juntar para separar el algoritmo de esta
 implementación.
 
-Para mirar las políticas se usó un script suelto que no está en el repo: carga los pesos de `runs/` y juega los 20
-episodios de evaluación con la acción media.
+Para mirar las políticas se usó `scripts/mirar_politica.py`: carga los pesos de `runs/` y juega los 20 episodios de
+evaluación con la acción media. Juega los episodios de a uno, así que puede diferir en un episodio del CSV, que los
+juega en paralelo.

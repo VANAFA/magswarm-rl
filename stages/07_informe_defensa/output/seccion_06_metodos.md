@@ -236,7 +236,8 @@ Citas armadas de memoria: revisar contra el original antes de entregar, como pid
 ## Pendientes antes de entregar (esto no va en el informe)
 
 - Los números del PPO de SB3 "con otra configuración" (56 %) salen de una corrida nuestra del script de Cipriano
-  (PR #7) sobre la física del 1/12, guardada fuera del repo. Cambiarlos por las curvas oficiales cuando estén.
+  (PR #7) sobre la física del 1/12 (`stages/05_entrenamiento/output/comparacion_no_oficial_0112/`). Cambiarlos por
+  las curvas oficiales cuando estén.
 - Sumar a `shared/bibliografia.md` las referencias nuevas: GAE, Pardo et al., CleanRL y SB3.
 - Las pruebas de KL y de variantes de hiperparámetros son con el entorno del 20/11. No se repitieron con la
   física del 1/12.
