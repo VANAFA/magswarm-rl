@@ -5,8 +5,9 @@ pierda nada. Cualquier duda me escriben, sigo estando.
 
 ## En una pantalla
 
-- **Lo mío está terminado y subido:** PPO propio, su validación contra Stable-Baselines3, el script de rliable y
-  el borrador de la sección 6 del informe. Falta que alguien revise y mergee los PR #5 y #6.
+- **Lo mío está terminado y en `main`:** PPO propio, su validación contra Stable-Baselines3, el script de rliable
+  y el borrador de la sección 6 del informe. El 5/12 mergeé los PR #5 y #6 y la rama de Nallib. Nadie los revisó
+  antes: mírenlos igual.
 - **Lo que más falta es la etapa 07:** informe armado, slides, demo y banco de preguntas del oral. Hoy solo
   existe mi borrador de la sección 6.
 - **Faltan curvas oficiales con la física del 1/12** de SAC, SAC + HER y SAC rala (Joaco) y del PPO de SB3
@@ -17,12 +18,12 @@ pierda nada. Cualquier duda me escriben, sigo estando.
 
 | Rama | PR | Qué tiene | Estado al 5/12 |
 |---|---|---|---|
-| `main` | — | Entorno con la física del 1/12 y el paso compilado | Al día (`be0c255`, 3/12) |
-| `algo-santi` | #5 | PPO propio, validación, sección 6, este archivo | Sin conflictos, sin revisión |
-| `comparar-rliable` | #6 | `scripts/comparar.py` (IQM, IC, probabilidad de mejora, perfiles) | Sin conflictos, sin revisión |
+| `main` | — | Entorno con la física del 1/12, el paso compilado y las tres ramas de abajo | Al día (5/12) |
+| `algo-santi` | #5 | PPO propio, validación, sección 6, este archivo | En `main` desde el 5/12 |
+| `comparar-rliable` | #6 | `scripts/comparar.py` (IQM, IC, probabilidad de mejora, perfiles) | En `main` desde el 5/12 |
 | `algo-cipriano` | #7 | PPO de SB3, solo la semilla 0, física vieja | Le pedí cambios (abajo) |
 | `algo-joaco` | no tiene | SAC, SAC + HER, SAC rala, evaluación, videos, robustez | Último commit 25/11, física del 20/11 |
-| `algo-nallib` | no tiene | SAC + HER en Juntar con 3 y 5 robots, física del 1/12 | Último commit 3/12 |
+| `algo-nallib` | no tiene | SAC + HER en Juntar con 3 y 5 robots, física del 1/12 | En `main` desde el 5/12 (la mergeé yo, sin PR) |
 
 Los issues #1 a #4 (tareas de cada uno) siguen abiertos. En el #4, que es el mío, lo único sin tildar es
 "recorrer el código para poder explicarlo en el oral".
@@ -87,7 +88,7 @@ Los dueños son sugerencias: decidan ustedes.
 
 ### De cada rama
 
-1. **Mergear #5 y #6.** No tienen conflictos. Hace falta que alguien los revise.
+1. **Revisar lo que mergeé el 5/12** (#5, #6 y `algo-nallib`). Entró sin revisión de nadie. Los tests pasan.
 2. **Joaco: traer `main` a `algo-joaco`, volver a correr y abrir el PR.** Sus resultados del 24/11 son con la
    física del 20/11 y ya no se pueden comparar con el resto. Son 15 corridas (SAC, SAC + HER y SAC rala × 5
    semillas). Con GPU y 7 a la vez me tardó cerca de una hora; en CPU son unos 21 minutos cada una.
@@ -96,7 +97,8 @@ Los dueños son sugerencias: decidan ustedes.
    - los objetivos entran a la red sin normalizar (en mm, de 0 a 120);
    - `pytest` a secas falla al juntar los tests (`tests/test_ppo_sb3.py:10`).
    También falta su fila en la declaración de IA.
-4. **Nallib: abrir el PR de `algo-nallib`.** Ya tiene todo con la física nueva.
+4. **Nallib: nada pendiente de merge.** Su rama ya está en `main`. Lo único que cambia en el código compartido
+   es la opción `sparse` de Juntar, que por defecto queda apagada.
 5. **PPO de SB3 en Juntar.** No lo corrió nadie. Sin eso, en Juntar no se puede separar "PPO no sirve acá" de
    "nuestro PPO no sirve acá". `validar_ppo_propio.py` hoy solo corre Llevar: hay que cambiarle el
    `make_env("reach")` por el de Juntar.
@@ -173,7 +175,7 @@ Los dueños son sugerencias: decidan ustedes.
   alcanza porque el presupuesto es de 100.000 pasos.
 - El script de Joaco se niega a correr si ya existe la carpeta de la corrida o la curva. Hay que borrarlas o
   cambiar el nombre.
-- `rliable` necesita `pandas<3`. Está puesto en el `pyproject.toml` del PR #6.
+- `rliable` necesita `pandas<3`. Está puesto en el `pyproject.toml`.
 - Los tests necesitan `magpylib`: instalar con `pip install -e ".[dev,rl]"`.
 - Los pesos de mis políticas están en `runs/`, que git ignora: solo existen en mi máquina. Si los necesitan para
   un video, se rehacen en 3,5 minutos por semilla. En la misma máquina sale idéntico; en otra puede variar.
