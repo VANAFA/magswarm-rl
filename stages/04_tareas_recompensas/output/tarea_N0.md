@@ -16,18 +16,17 @@ Ejecutar `scripts/evaluate_joaco.py baseline --case reach` (5 tandas de 20 episo
 
 La recompensa densa no es shaping por potencial: es distancia absoluta más bono, mientras que el shaping de la referencia es r' = r + γΦ(s') − Φ(s). No se puede afirmar invariancia de política óptima para la recompensa vigente. Con γ=0,98 y terminaciones, una implementación de shaping exige tratar el potencial terminal y las truncaciones correctamente. La regla más reciente del equipo pide `make_env("reach")` sin cambios; se conserva esta versión para no invalidar la comparación y se deja la discrepancia para revisión del gate. El retorno denso puede favorecer episodios cortos y el control debe verificarse por éxito y video, no sólo por reward.
 
+## Resultados experimentales — 05/12/2026
 
-## Resultados experimentales — 24/11/2026
+Física del 01/12, con simulación compilada del 03/12.
+Cinco tandas de 20 episodios.
 
-- Controlador manual: 97 % de éxito.
-- Política aleatoria: 21 % de éxito.
-- Manual superior a aleatorio en retorno: 93 % de pares.
+- Controlador manual: 92 % de éxito.
+- SAC denso: 100 % de éxito final en las cinco semillas.
+- Manual superior al aleatorio en retorno: 89 % de pares.
 - Gate requerido: 95 %. No alcanzado.
-- Evaluación independiente: manual 96 %, SAC 98 %, SAC + HER 97,4 %, SAC Sparse 74,4 %.
 
 Se conserva la recompensa original para garantizar la
-comparabilidad entre algoritmos. Pendiente revisión grupal.
-
-## Cierre individual — 25/11/2026
-
-El gate permanece incumplido (93 % frente a 95 %). No se altera la recompensa ni el baseline para forzar su aprobación. La comparación original cambia recompensa y HER; el control adicional SAC Sparse permite aislar el uso de HER con recompensa rala. Ver `joaco_ablacion_resultados.md` en evidencias de etapa 06. Pendiente decisión grupal sobre el gate y shaping por potencial.
+comparabilidad entre algoritmos. El controlador manual
+utiliza información privilegiada del simulador.
+Los resultados de la física anterior quedan en el historial de Git.

@@ -29,4 +29,4 @@ eval:
 her_kwargs:
   n_sampled_goal: 4
   goal_selection_strategy: future
-device: cpu
+device: cuda

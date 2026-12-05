@@ -1,0 +1,3 @@
+algoritmo,corridas,iqm,iqm_ic_bajo,iqm_ic_alto,media,media_ic_bajo,media_ic_alto,p_mejora_vs_controlador,p_ic_bajo,p_ic_alto
+baseline,5,10.0,10.0,13.333,11.0,10.0,13.0,,,
+sac_her,5,100.0,100.0,100.0,100.0,100.0,100.0,1.0,1.0,1.0
