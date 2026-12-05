@@ -1,0 +1,22 @@
+{
+  "controller": "sac_her",
+  "task": "reach",
+  "n_particles": 1,
+  "environment_seed": 1000,
+  "training_seed": 0,
+  "model": "runs/sac_her_s0/last_model.zip",
+  "steps": 29,
+  "success": true,
+  "success_step": 29,
+  "return": -28.0,
+  "terminated": true,
+  "truncated": false,
+  "fps": 20.0,
+  "frames": 30,
+  "simulated_seconds": 1.4500000000000002,
+  "render_options": {
+    "style": "dark",
+    "show_goal": true,
+    "show_field_lines": false
+  }
+}

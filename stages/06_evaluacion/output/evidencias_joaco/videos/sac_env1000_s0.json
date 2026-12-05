@@ -1,0 +1,22 @@
+{
+  "controller": "sac",
+  "task": "reach",
+  "n_particles": 1,
+  "environment_seed": 1000,
+  "training_seed": 0,
+  "model": "runs/sac_s0/last_model.zip",
+  "steps": 23,
+  "success": true,
+  "success_step": 23,
+  "return": -20.400703095528574,
+  "terminated": true,
+  "truncated": false,
+  "fps": 20.0,
+  "frames": 24,
+  "simulated_seconds": 1.1500000000000001,
+  "render_options": {
+    "style": "dark",
+    "show_goal": true,
+    "show_field_lines": false
+  }
+}
