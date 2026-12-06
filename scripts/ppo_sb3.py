@@ -291,7 +291,34 @@ def build_model(config: TrainingConfig) -> tuple[PPO, DummyVecEnv]:
     return model, train_env
 
 
+def validate_output(config: TrainingConfig) -> None:
+    """Reserva la carpeta de curvas para el protocolo oficial."""
+    reference = load_config(DEFAULT_CONFIG)
+    official_dir = reference.output_path().resolve().parent
+    output_path = config.output_path().resolve()
+
+    if not output_path.is_relative_to(official_dir):
+        return
+
+    expected = replace(
+        reference,
+        seed=config.seed,
+        device=config.device,
+    )
+
+    if (
+        config.seed not in range(5)
+        or config != replace(expected, output=config.output)
+        or output_path != expected.output_path().resolve()
+    ):
+        raise ValueError(
+            "Corrida no oficial: indicar --output con una ruta "
+            "fuera de la carpeta de curvas oficiales."
+        )
+
+
 def run_training(config: TrainingConfig) -> Path:
+    validate_output(config)
     output_path = config.output_path()
     model_path = PROJECT_ROOT / "runs" / f"{output_path.stem}.zip"
 
