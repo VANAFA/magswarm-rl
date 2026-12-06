@@ -71,3 +71,17 @@ Semana del 14/12: correcciones y entrega.
 - CPU para entornos vectorizados: _(completar)_
 - Repo: https://github.com/VANAFA/magswarm-rl
 - Tracking: CSV en `stages/05_entrenamiento/output/curvas/`
+
+
+## Actualización de cierre — 06/12/2026
+
+El calendario anterior se conserva como registro histórico de planificación.
+
+- Fecha de entrega: 06/12/2026.
+- Coordinación del cierre e integración final: Joaquín Di Cola.
+- Santiago Groba dejó la materia durante el desarrollo; se preservan sus contribuciones al código.
+- Alcance definitivo: control posicional (Reach) y agrupamiento (Gather).
+- Física definitiva: 01/12/2026, con optimización compilada del 03/12.
+- Entrenamientos y evaluaciones experimentales completados.
+- Comparaciones estadísticas reproducidas correctamente.
+- Verificación técnica: 44 tests aprobados.

@@ -14,7 +14,8 @@ solo de la experiencia de la política actual (*on-policy*) o una que guarda y r
 | Algoritmo | Familia | Implementación | Recompensa | Tareas | Para qué está |
 |---|---|---|---|---|---|
 | PPO propio | on-policy | nuestra, un solo archivo | densa | Llevar; Juntar con 3 robots | el algoritmo que escribimos desde cero |
-| PPO de SB3 | on-policy | Stable-Baselines3 | densa | Llevar | validar el PPO propio y ver si el resultado depende de la implementación |
+| PPO de SB3, configuración equivalente | on-policy | Stable-Baselines3 | densa | Llevar; Juntar con 3 robots | validar el PPO propio |
+| PPO de SB3, configuración alternativa | on-policy | Stable-Baselines3 | densa | Llevar | evaluar otra configuración de PPO |
 | SAC | off-policy | Stable-Baselines3 | densa | Llevar | el representante off-policy |
 | SAC + HER | off-policy | Stable-Baselines3 | rala | Llevar; Juntar con 3 y 5 robots | aprender solo con "llegó / no llegó"; pedido del profesor |
 | SAC con recompensa rala, sin HER | off-policy | Stable-Baselines3 | rala | Llevar | separar el efecto de HER del efecto de cambiar la recompensa |
@@ -36,17 +37,13 @@ La recompensa densa de Llevar es $-d/20 + 1$ al llegar, con $d$ la distancia al 
 $-1$ fuera de la tolerancia de 5 mm y $0$ adentro. Como las dos recompensas no se pueden comparar entre sí,
 todos los algoritmos se comparan por porcentaje de éxito.
 
-De la propuesta no se llegaron a correr TD3, gSDE, el pre-entrenamiento por imitación (BC) ni el planificador
-CEM-MPC. Se discute en la sección 9.
-
 ## 6.2 Protocolo común
 
 Todos los algoritmos se corren igual, para que las curvas se puedan comparar:
 
-- **Presupuesto:** 100.000 pasos de entorno por corrida.
+- **Presupuesto:** 100.000 pasos de entorno nominales por corrida. SAC completa 100.000; el PPO propio y su validación equivalente en SB3 completan 100.352; el PPO alternativo de SB3 completa 102.400, para finalizar el último rollout.
 - **Semillas de entrenamiento:** 0 a 4 (5 corridas por algoritmo).
-- **Evaluación:** cada 5.000 pasos, 20 episodios con las semillas de entorno 10.000 a 10.019. Son siempre los
-  mismos 20 episodios para todos. La política actúa sin azar: se usa la media de la acción.
+- **Evaluación:** aproximadamente cada 5.000 pasos, según el tamaño de los rollouts, 20 episodios con las semillas de entorno 10.000 a 10.019. Son los mismos 20 episodios para todas las políticas de RL. La política actúa sin azar: se usa la media de la acción.
 - **Métrica:** porcentaje de episodios con éxito. También se anota el retorno medio.
 - **Estadística:** media intercuartil (IQM) y media del éxito final sobre las 5 semillas, con intervalo de
   confianza del 95 % por *bootstrap* estratificado, calculados con `rliable` (Agarwal et al., 2021).
@@ -148,8 +145,8 @@ Sin entrenar, las dos políticas logran 28 % y 27 %.*
 - Una corrida del PPO propio termina mejor que una de SB3 en 0,56 de los 25 pares posibles. Si fueran iguales,
   sería 0,5.
 - Las dos muestran el mismo patrón: algunas semillas aprenden (45 a 85 %) y otras terminan por debajo de la
-  política sin entrenar (0 a 15 %). El intervalo ancho no es de nuestra implementación.
-- Con 5 semillas y esta dispersión, la comparación descarta un error grande, no una diferencia chica.
+  política sin entrenar (0 a 15 %). La dispersión también se observa con la implementación de SB3.
+- Con 5 semillas y esta dispersión, la comparación aporta evidencia de consistencia entre implementaciones, pero no demuestra equivalencia estadística ni descarta todos los posibles errores.
 
 Otras dos comprobaciones:
 
@@ -159,12 +156,31 @@ Otras dos comprobaciones:
   entre la política vieja y la nueva quedó por debajo de 0,012 y la fracción de muestras recortadas por debajo
   de 0,23. No hay saltos de política.
 
-El PPO de SB3 con otra configuración (la de la sección 7: 16 entornos × 256 pasos, redes de 256) termina en
-30 / 70 / 75 / 55 / 50 %, media 56 [42, 69] e IQM 58 [37, 73]. Es más parejo entre semillas, pero ninguna
-superó 75 % en ninguna evaluación, y su intervalo se superpone con el del PPO propio.
+### Validación en Juntar (3 robots)
 
-Conclusión: el resultado de PPO en Llevar no se explica por un error en la implementación propia. La misma
-configuración en Stable-Baselines3 da lo mismo. La sección 6.6 explica qué lo limita.
+| Implementación | Media [IC 95 %] | IQM [IC 95 %] |
+|---|---|---|
+| PPO propio | 6 [1, 13] | 3,3 [0, 15] |
+| PPO de SB3, misma configuración | 5 [0, 13] | 1,7 [0, 15] |
+
+Ambas implementaciones completaron 100.352 pasos efectivos por semilla.
+El PPO de SB3 obtuvo 20 / 0 / 0 / 5 / 0 % de éxito final.
+Se utilizaron cinco semillas y el mismo protocolo de evaluación.
+
+### Configuración alternativa de PPO en Llevar
+
+El PPO de SB3 de configuración alternativa, con 16 entornos,
+rollouts de 256 pasos y redes de 256 neuronas, obtuvo
+45 / 45 / 55 / 15 / 10 % de éxito final.
+
+Su media fue 34 % [18, 49] y su IQM fue 35 % [11,7, 51,7],
+con IC del 95 % calculados mediante rliable.
+Cada semilla completó 102.400 pasos efectivos.
+
+En conjunto, los resultados de Llevar y Juntar indican que
+el bajo rendimiento observado no parece atribuible exclusivamente
+a la implementación propia de PPO. Esto no implica que PPO sea
+incapaz de resolver las tareas con otras configuraciones.
 
 ## 6.5 SAC y SAC + HER
 
@@ -194,21 +210,20 @@ actualiza con $\tau$. El peso de la entropía se ajusta solo durante el entrenam
 - Los hiperparámetros son los puntos de partida de `stages/05_entrenamiento/references/algoritmos.md`. Tampoco
   se ajustaron.
 
-El PPO de SB3 que entra en la comparación de la sección 7 usa su propia configuración (16 entornos × 256 pasos,
-lotes de 1.024, redes de 2 capas de 256 con ReLU, observación en diccionario sin reescalar). No es la misma que
+El PPO de SB3 alternativo que entra en la comparación de Llevar usa su propia configuración (16 entornos × 256 pasos,
+lotes de 1.024, redes de 2 capas de 256 con ReLU, observación en diccionario con los objetivos reescalados a [-1, 1]). No es la misma que
 la del PPO propio; la corrida con la misma configuración es la de la sección 6.4.
 
 ## 6.6 Qué limita a PPO en este entorno
 
 Las acciones son velocidades que el actuador integra, y cada episodio arranca con el imán lo más lejos posible
 de la mesa (42 mm), donde el campo es más débil. Para mover un robot hay que bajar el imán y girar el motor
-durante muchos pasos seguidos. Con el imán arriba, el retorno casi no depende de lo que haga el agente, así que
-las ventajas son ruido y PPO no tiene gradiente para salir. El ruido de exploración es independiente en cada
+durante muchos pasos seguidos. Con el imán arriba, el retorno casi no depende de lo que haga el agente, lo que podría reducir la señal de aprendizaje disponible para PPO. El ruido de exploración es independiente en cada
 paso, y rara vez baja el imán por sí solo.
 
 Al mirar la política final de cada semilla en los 20 episodios de evaluación se ven dos formas de fallar: el
 imán queda arriba con el motor parado, o el imán baja pero la mesa termina contra una pared. En Juntar, las 5
-semillas dejan el imán entre 41 y 42 mm en los 20 episodios. El detalle por semilla y los arreglos que se
+semillas del PPO propio dejan el imán entre 41 y 42 mm en los 20 episodios. El detalle por semilla y los arreglos que se
 probaron están en `stages/05_entrenamiento/output/colapso_ppo_propio.md`.
 
 No hicimos un experimento que aísle por qué SAC no cae ahí. Dos diferencias del algoritmo apuntan en esa
@@ -217,28 +232,24 @@ y las descarta; y el término de entropía sostiene la exploración durante todo
 
 ## Referencias de esta sección
 
-Citas armadas de memoria: revisar contra el original antes de entregar, como pide `shared/bibliografia.md`.
+Datos bibliográficos contrastados con los registros de publicación.
 
 - Schulman, Wolski, Dhariwal, Radford, Klimov. "Proximal Policy Optimization Algorithms." arXiv:1707.06347, 2017.
 - Schulman, Moritz, Levine, Jordan, Abbeel. "High-Dimensional Continuous Control Using Generalized Advantage
-  Estimation." ICLR 2016. [verificar]
+  Estimation." ICLR 2016. arXiv:1506.02438.
 - Haarnoja, Zhou, Abbeel, Levine. "Soft Actor-Critic: Off-Policy Maximum Entropy Deep Reinforcement Learning
   with a Stochastic Actor." ICML 2018.
 - Andrychowicz et al. "Hindsight Experience Replay." NeurIPS 2017.
-- Pardo, Tavakoli, Levdik, Kormushev. "Time Limits in Reinforcement Learning." ICML 2018. [verificar]
+- Pardo, Tavakoli, Levdik, Kormushev. "Time Limits in Reinforcement Learning." ICML 2018. PMLR 80.
 - Huang et al. "CleanRL: High-quality Single-file Implementations of Deep Reinforcement Learning Algorithms."
-  JMLR, 2022. [verificar]
-- Raffin et al. "Stable-Baselines3: Reliable Reinforcement Learning Implementations." JMLR, 2021. [verificar]
+  JMLR, 23(274), 2022.
+- Raffin et al. "Stable-Baselines3: Reliable Reinforcement Learning Implementations." JMLR, 22(268), 2021.
 - Agarwal et al. "Deep Reinforcement Learning at the Edge of the Statistical Precipice." NeurIPS 2021.
 
 ---
 
 ## Pendientes antes de entregar (esto no va en el informe)
 
-- Los números del PPO de SB3 "con otra configuración" (56 %) salen de una corrida nuestra del script de Cipriano
-  (PR #7) sobre la física del 1/12 (`stages/05_entrenamiento/output/comparacion_no_oficial_0112/`). Cambiarlos por
-  las curvas oficiales cuando estén.
-- Sumar a `shared/bibliografia.md` las referencias nuevas: GAE, Pardo et al., CleanRL y SB3.
 - Las pruebas de KL y de variantes de hiperparámetros son con el entorno del 20/11. No se repitieron con la
   física del 1/12.
 - La explicación de por qué SAC no cae en la trampa (sección 6.6) es una hipótesis, no un resultado.

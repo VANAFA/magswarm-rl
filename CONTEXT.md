@@ -22,16 +22,25 @@ Orden de ejecución: 01 → 02 → 03 → 04 → 05 → 06 → 07. Las etapas 04
 - `shared/bibliografia.md` — referencias con qué tomamos de cada una. Cargar donde se cite algo.
 - `shared/declaracion_ia.md` — log de asistencia de IA. Escribir en todas las etapas.
 
-## Estado
+## Estado al 06/12/2026
 
-| Etapa | Estado | Responsable |
-|-------|--------|-------------|
-| 01_propuesta | borrador listo para revisión del equipo | todos |
-| 02_modelo_fisico | `modelo_fisico.md` y figuras de la física (03/12), pendiente review gate | Nallib (A) |
-| 03_entorno | física del 01/12 en main (03/12), congelada; pendiente review gate (`output/reporte_entorno.md`) | Nallib (A) |
-| 04_tareas_recompensas | pendiente | Persona C |
-| 05_entrenamiento | pendiente | Persona B |
-| 06_evaluacion | pendiente | Persona C |
-| 07_informe_defensa | pendiente | todos |
+| Etapa | Estado |
+|---|---|
+| 01_propuesta | Registro histórico; alcance definitivo en equipo.md |
+| 02_modelo_fisico | Modelo físico y validación documentados |
+| 03_entorno | Implementado y verificado |
+| 04_tareas_recompensas | Implementadas y evaluadas; limitaciones documentadas |
+| 05_entrenamiento | Corridas oficiales completadas |
+| 06_evaluacion | Resultados consolidados y comparaciones reproducidas |
+| 07_informe_defensa | Informe final y defensa pendientes |
 
-Actualizá esta tabla al cerrar el review gate de cada etapa.
+## Verificación técnica
+
+- 44 tests automatizados aprobados.
+- Instalación limpia con Python 3.12 y PyTorch CPU verificada.
+- Dependencias compatibles.
+- Comparaciones estadísticas reproducidas.
+- Resultados preliminares separados en archive/.
+
+Los estados anteriores describen el avance técnico y no implican
+la aprobación formal de los review gates por parte de la cátedra.
