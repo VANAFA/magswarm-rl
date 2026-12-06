@@ -106,10 +106,45 @@ def main():
     colores = dict(zip(nombres, paleta))
     renombrar = lambda d: {NOMBRES.get(k, k): v for k, v in d.items()}
 
-    fig, _ = plot_utils.plot_interval_estimates(renombrar(punto), renombrar(ic), metric_names=["IQM", "Media"],
-                                                algorithms=nombres, colors=colores, xlabel="Éxito final",
-                                                max_ticks=3, subfigure_width=4.0, xlabel_y_coordinate=-0.3)
+    # Estimaciones puntuales e intervalos de confianza de rliable.
+    # El marcador permite visualizar también los IC de amplitud cero.
+    fig, ejes = plt.subplots(
+        1, 2,
+        figsize=(8.8, max(2.8, 0.48 * len(algs) + 1.3)),
+        sharey=True,
+        layout="constrained",
+    )
+
+    for j, (ax, titulo) in enumerate(zip(ejes, ["IQM", "Media"])):
+        for i, (alg, nombre) in enumerate(zip(algs, nombres)):
+            bajo, alto = ic[alg]
+            color = colores[nombre]
+
+            ax.hlines(
+                i, bajo[j], alto[j],
+                color=color, linewidth=6, alpha=0.55,
+            )
+            ax.plot(
+                punto[alg][j], i,
+                marker="o", markersize=6,
+                color=color, markeredgecolor="black",
+                markeredgewidth=0.6, linestyle="none",
+                zorder=3,
+            )
+
+        ax.set_title(titulo)
+        ax.set_yticks(range(len(nombres)), nombres)
+        ax.set_ylim(-0.5, len(nombres) - 0.5)
+        ax.set_xlim(-0.04, 1.04)
+        ax.set_xticks([0, 0.25, 0.5, 0.75, 1])
+        ax.grid(axis="x", alpha=0.2)
+        ax.set_axisbelow(True)
+        sns.despine(ax=ax, left=True)
+        ax.tick_params(axis="y", length=0)
+
+    fig.supxlabel("Éxito final")
     fig.savefig(a.salida / "comparacion_iqm.png", dpi=150, bbox_inches="tight")
+    plt.close(fig)
 
     taus = np.linspace(0, 1, 101)
     perfiles, perfiles_ic = rly.create_performance_profile(renombrar(datos), taus, reps=a.reps)

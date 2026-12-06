@@ -28,6 +28,8 @@ La etapa 07 lo incorpora al informe.
 | 2026-12-05 | ChatGPT (Joaquín) | Revisión de ramas, análisis de los cambios de física, asistencia en la integración, planificación de los reentrenamientos en GPU y análisis de los nuevos baselines. Comandos y pruebas ejecutados por Joaquín. | `shared/declaracion_ia.md`, resultados y documentación de etapas 04–06 |
 | 2026-12-05 | ChatGPT (Joaquín) | Asistencia en análisis estadístico con rliable, revisión de métricas físicas, actualización de documentación y filtrado de evidencias. También se utilizaron las clases de la cátedra como referencia teórica. Los entrenamientos, tests y evaluaciones fueron ejecutados por Joaquín. Revisión humana final pendiente. | Etapas 04–06 |
 
+| 2026-12-06 | ChatGPT — GPT-5.6 y GPT-6.2 (Joaquín) | Asistencia en la redacción y revisión del informe, organización de resultados, implementación de generadores de figuras reproducibles, mejora de visualizaciones estadísticas y documentación de la compilación. Joaquín ejecutó los generadores, contrastó las métricas y compiló localmente el informe. Revisión grupal del informe pendiente. | `MagSwarm_RL_Informe_Final.tex`, `scripts/generar_figuras_informe.py`, `scripts/generar_figuras_complementarias.py`, `scripts/comparar.py`, `README.md` |
+
 ## Fuentes externas de código
 
 | Fuente | Licencia | Qué se tomó | Dónde |

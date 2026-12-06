@@ -170,6 +170,81 @@ reproducir las corridas o disponer de sus respaldos.
 Los resultados pueden presentar diferencias numéricas entre
 versiones de dependencias, sistemas operativos y dispositivos.
 
+### Reproducción de figuras
+
+Todas las figuras del informe y los principales gráficos
+complementarios pueden regenerarse utilizando los datos
+experimentales incluidos en el repositorio, sin volver a
+entrenar los agentes.
+
+~~~bash
+# Figuras del informe y comparaciones estadísticas
+OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 .venv/bin/python scripts/generar_figuras_informe.py
+
+# Figuras complementarias
+.venv/bin/python scripts/generar_figuras_complementarias.py
+~~~
+
+El primer script reutiliza los generadores del modelo físico
+y de comparación estadística, y genera las curvas de
+diagnóstico de PPO.
+
+El segundo genera doce figuras adicionales:
+
+- Curvas de aprendizaje de Reach y Gather.
+- Comparación de retornos con recompensas equivalentes.
+- Ablación de HER.
+- Métricas de evaluación independiente.
+- Perfiles de desempeño.
+- Robustez ante variaciones físicas.
+- Mantenimiento del agrupamiento.
+- Validación de recompensas.
+
+Los resultados se guardan en:
+
+- `runs/figuras_informe/`
+- `runs/figuras_complementarias/`
+
+Ambos scripts generan archivos ZIP con sus respectivas figuras.
+Los datos experimentales originales no se modifican.
+
+Las estimaciones puntuales son reproducibles. Los intervalos
+de confianza pueden variar ligeramente entre ejecuciones
+debido al remuestreo aleatorio del bootstrap.
+
+### Compilación del informe
+
+El informe y su código fuente se encuentran en la raíz:
+
+- [Informe final (PDF)](MagSwarm_RL_Informe_Final.pdf)
+- [Código fuente (LaTeX)](MagSwarm_RL_Informe_Final.tex)
+
+Las seis figuras utilizadas se incluyen en `figures/`.
+
+Para compilar localmente en Ubuntu, instalar:
+
+~~~bash
+sudo apt install texlive-latex-base texlive-lang-spanish texlive-latex-recommended texlive-latex-extra
+~~~
+
+Desde la raíz del repositorio:
+
+~~~bash
+mkdir -p runs/latex
+pdflatex -interaction=nonstopmode -halt-on-error -output-directory=runs/latex MagSwarm_RL_Informe_Final.tex
+pdflatex -interaction=nonstopmode -halt-on-error -output-directory=runs/latex MagSwarm_RL_Informe_Final.tex
+~~~
+
+El PDF compilado queda en `runs/latex/`. Se requieren dos
+pasadas para resolver las referencias cruzadas.
+
+La instalación de LaTeX es opcional y no es necesaria para
+ejecutar el simulador, los entrenamientos ni las evaluaciones.
+
+Los generadores de figuras protegen las salidas existentes.
+Si se desea repetir la generación, mover previamente las
+carpetas de salida anteriores a otra ubicación.
+
 ### Tests
 
 ~~~bash
