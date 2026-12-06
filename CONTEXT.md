@@ -32,7 +32,7 @@ Orden de ejecución: 01 → 02 → 03 → 04 → 05 → 06 → 07. Las etapas 04
 | 04_tareas_recompensas | Implementadas y evaluadas; limitaciones documentadas |
 | 05_entrenamiento | Corridas oficiales completadas |
 | 06_evaluacion | Resultados consolidados y comparaciones reproducidas |
-| 07_informe_defensa | Informe final y defensa pendientes |
+| 07_informe_defensa | Informe final completado; defensa pendiente |
 
 ## Verificación técnica
 
