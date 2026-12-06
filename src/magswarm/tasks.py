@@ -142,16 +142,18 @@ class GatherTask(TaskSpec):
 
     ``achieved_goal = (centroid_x, centroid_y, 2 rms_spread)``: the third entry is the radius the swarm
     occupies, in the same units as ``R``, so a relabelled goal is reachable (HER). Success: centroid within
-    ``R / 4`` of the centre and ``2 spread <= R``. Reward: ``-(|c - centre| + max(0, 2 spread - R) / 2) / scale``,
-    plus ``success_bonus`` on success. The fraction inside is reported in ``metrics``.
+    ``R / 4`` of the centre and ``2 spread <= R``. Dense reward: ``-(|c - centre| + max(0, 2 spread - R) / 2) /
+    scale``, plus ``success_bonus`` on success; sparse (for HER, as in Reach): ``-(not success)``. The fraction
+    inside is reported in ``metrics``.
     """
 
     name = "gather"
     goal_dim = 3
 
     def __init__(self, params: PhysicsParams, radius: Tuple[float, float] = (16.0, 24.0),
-                 success_bonus: float = 1.0, margin: float = 24.0, scale: float = 20.0):
+                 success_bonus: float = 1.0, margin: float = 24.0, scale: float = 20.0, sparse: bool = False):
         self.radius_range = radius
+        self.sparse = bool(sparse)
         self.success_bonus = float(success_bonus)
         self.margin = float(margin)
         self.scale = float(scale)
@@ -170,6 +172,8 @@ class GatherTask(TaskSpec):
 
     def compute_reward(self, achieved, desired):
         achieved, desired = np.asarray(achieved), np.asarray(desired)
+        if self.sparse:
+            return -(~self.is_success(achieved, desired)).astype(np.float64)
         d = np.linalg.norm(achieved[..., :2] - desired[..., :2], axis=-1)
         excess = 0.5 * np.maximum(0.0, achieved[..., 2] - desired[..., 2])
         return -(d + excess) / self.scale + self.success_bonus * self.is_success(achieved, desired)

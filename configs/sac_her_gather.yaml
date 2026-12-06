@@ -1,0 +1,35 @@
+# SAC + HER en Juntar (Nallib), con el protocolo de _config/equipo.md:
+#   python scripts/sac_her_gather.py configs/sac_her_gather.yaml --n 3 --seed 0
+# Juntar nominal (make_env("gather", n_particles=N), N = 3 o 5 como el controlador a mano) con recompensa rala
+# (-1 hasta el éxito, 0 al lograrlo), que es lo que usa HER. Hiperparámetros iguales a los de SAC + HER en Llevar
+# (configs/sac_her_reach.yaml de algo-joaco), de stages/05_entrenamiento/references/algoritmos.md.
+name: sac_her_gather
+algo: sac_her
+task: gather
+seed: 0
+total_timesteps: 100000
+n_envs: 1                 # en el mismo proceso: HER recalcula recompensas llamando al entorno, y con entornos en
+                          # otros procesos cada paso tardaba 28 ms en vez de ~3. Para usar más núcleos, correr
+                          # varias semillas a la vez. gradient_steps -1 = un paso de gradiente por transición
+torch_threads: 1
+env: {}                   # N sale de --n; la recompensa rala y la física por defecto son fijas
+physics: {}
+algo_kwargs:
+  learning_rate: 0.0003
+  buffer_size: 100000     # = el presupuesto: guarda todas las transiciones igual que 1e6, pero 1e6 reserva ~3.6 GB
+                          # de RAM por corrida con la observación de enjambre (441 valores) y no entran varias juntas
+  batch_size: 256
+  tau: 0.005
+  gamma: 0.98
+  ent_coef: auto
+  learning_starts: 10000
+  train_freq: 1
+  gradient_steps: -1
+  policy_kwargs:
+    net_arch: [256, 256]
+eval:
+  freq: 5000
+  n_episodes: 20
+her_kwargs:
+  n_sampled_goal: 4
+  goal_selection_strategy: future

@@ -13,7 +13,7 @@ una mesa plana puede reproducir; correlo después de tocar `PhysicsParams`.
   de polaridad opuesta que gira en sentido horario sobre un eje vertical, montada en un stage x/y/z.
   - a₀: frecuencia del motor (−1 = parado, +1 = 15 Hz).
   - a₁, a₂: velocidad del stage en x e y (× 20 mm/s).
-  - a₃: acercamiento en z (× 30 mm/s; positivo = más cerca = campo más fuerte), entre 11 y 42 mm.
+  - a₃: acercamiento en z (× 90 mm/s; positivo = más cerca = campo más fuerte), con el gap entre 9.6 y 42 mm.
 
   El motor y el stage llegan a la consigna dentro de sus límites de aceleración (`PhysicsParams`).
   En el paper el conjunto se mueve a mano, sin realimentación ("directions were manipulated through movements
