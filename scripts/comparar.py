@@ -59,7 +59,10 @@ def main():
     p.add_argument("--curvas", type=Path, default=RAIZ / "stages/05_entrenamiento/output/curvas")
     p.add_argument("--salida", type=Path, default=RAIZ / "stages/06_evaluacion/output", help="carpeta de salida")
     p.add_argument("--reps", type=int, default=10_000, help="remuestreos del bootstrap (50.000 tarda ~5 min)")
+    p.add_argument("--nombre-ppo-sb3", default="PPO de SB3",
+                   help="Nombre visible de la configuración PPO de SB3")
     a = p.parse_args()
+    NOMBRES["ppo_sb3"] = a.nombre_ppo_sb3
 
     datos = cargar(a.curvas, a.algoritmos)
     algs = list(datos)

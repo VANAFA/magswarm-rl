@@ -9,7 +9,7 @@ Transforma resultados en el informe entregable, las slides, la demo y la prepara
 - Layer 4 (working): `../02_modelo_fisico/output/modelo_fisico.md` (sólo ecuaciones y simplificaciones)
 - Layer 3 (reference): `references/estructura_informe.md`
 - Layer 3 (reference): `../../_config/reglas_catedra.md`, `../../_config/equipo.md`
-- Layer 3 (reference): `../../shared/programa_materia.md`, `../../shared/bibliografia.md`, `../../shared/declaracion_ia.md`
+- Layer 3 (reference): `../../shared/programa_materia.md`, `../../shared/bibliografia.md`, `../../shared/fuentes_externas.md`
 
 ## Process
 
@@ -19,7 +19,7 @@ Transforma resultados en el informe entregable, las slides, la demo y la prepara
    un video pregrabado.
 4. Banco de preguntas del oral: por cada tema de `programa_materia.md`, 2 preguntas que conecten la teoría
    con el proyecto, con respuesta corta. Asignar responsables y rotar en el ensayo.
-5. Sección de declaración de IA y fuentes a partir de `shared/declaracion_ia.md`.
+5. Referencias bibliográficas y fuentes externas.
 
 ## Outputs
 
@@ -28,9 +28,9 @@ Transforma resultados en el informe entregable, las slides, la demo y la prepara
 ## Verify
 
 - Cada pregunta de la sección 6 de la propuesta está respondida en el informe o declarada como no alcanzada.
-- La declaración de IA está completa y revisada por los 3.
+- El informe cumple los requisitos de la consigna.
 - La demo corre desde cero en una máquina limpia siguiendo el README.
 
-## Review gate (humano)
+## Review gate
 
 Ensayo completo del oral con cronómetro. Cada integrante defiende una sección que **no** lideró.

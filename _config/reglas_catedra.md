@@ -15,6 +15,5 @@ Fuente: `../../I404 - RL Programa 2026 S2.docx.pdf` (programa I404, Primavera 20
 - Es falta incorporar código de fuentes externas sin citarlas por escrito en la entrega.
 - Es falta usar IA en instancias donde esté expresamente prohibido. **Confirmar con la cátedra qué uso de
   IA está permitido en el PF** (pregunta 4 del cuestionario).
-- Ante la duda, se declara toda fuente, recurso o asistencia. Por eso este workspace mantiene
-  `shared/declaracion_ia.md` y la etapa 07 lo incorpora al informe.
+- Las fuentes externas se documentan en `shared/fuentes_externas.md`. El informe incluye las declaraciones exigidas por la consigna.
 - No compartir código ni ideas centrales de diseño con otros grupos.

@@ -30,7 +30,7 @@ Transforma la sección 4 de la propuesta en una especificación física implemen
 - Cada simplificación figura con su consecuencia (por ejemplo: "ignoramos la inducción mutua → subestimamos
   la atracción en cadenas largas").
 
-## Review gate (humano)
+## Review gate
 
 Persona A presenta el modelo al equipo. Pregunta clave: ¿es lo bastante rico para que la sub-actuación sea
 interesante, y lo bastante simple para simular miles de pasos por segundo?

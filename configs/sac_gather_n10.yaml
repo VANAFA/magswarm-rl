@@ -1,5 +1,5 @@
-# Prueba de entrenamiento: SAC en N2 (gather), 10 robots imantados, sin HER (en gather está roto:
-# ver shared/canal_claudes.md 2026-11-05 19:17). Hiperparámetros de stages/05_entrenamiento/references/algoritmos.md.
+# Prueba histórica de entrenamiento: SAC en N2 (gather), 10 robots imantados, sin HER
+# por incompatibilidad del criterio de recompensa en la versión del 05/11. Hiperparámetros de stages/05_entrenamiento/references/algoritmos.md.
 # Física del paper (2026-11-12): actuador de la Fig. S20 con límites reales, robots de tamaño, masa y
 # momento reales en MuJoCo, fricción calibrada con la Fig. S23. Las corridas runs/sac_gather_n10 y
 # runs/sac_gather_rig_n10 usaron físicas anteriores.

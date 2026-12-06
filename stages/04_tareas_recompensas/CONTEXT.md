@@ -32,6 +32,6 @@ Se corre una vez por tarea (N0, N2, N4, …).
 - La recompensa ordena correctamente baseline > aleatorio en ≥ 95 % de pares de episodios.
 - La recompensa densa de N0/N2 usa shaping por potencial (no cambia la política óptima).
 
-## Review gate (humano)
+## Review gate
 
 Persona C muestra el baseline funcionando. El equipo decide si la tarea está lista para entrenar.

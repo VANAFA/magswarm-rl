@@ -1,6 +1,5 @@
 % MagSwarm-RL -- fuente para Overleaf (pdfLaTeX).
 % Subir las seis figuras a figures/ (también se admite la raíz del proyecto).
-% La declaración de IA requiere confirmación final del equipo antes de entregar.
 \documentclass[10pt,a4paper,twocolumn]{article}
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
@@ -350,7 +349,7 @@ El gate interno de recompensas exigía que el controlador manual superara al ale
 MagSwarm-RL integra un entorno físicamente fundamentado, una implementación propia de PPO y métodos off-policy para estudiar control magnético condicionado por objetivo. SAC denso obtiene el mejor éxito periódico de \taskReach, y SAC+HER el mayor éxito observado en \taskGather\ para tres y cinco robots. La ablación de HER respalda su utilidad bajo recompensa rala; la validación de PPO revela dificultades similares en dos implementaciones. Los resultados independientes muestran un compromiso entre velocidad, indicador energético y suavidad. Las pruebas de mantenimiento y los límites del modelo indican que lograr el criterio de éxito en simulación no equivale a resolver de forma permanente el problema físico.
 
 \section*{Código, datos y contribuciones}
-El código fuente, configuraciones, pruebas, curvas y resultados se encuentran en \url{https://github.com/VANAFA/magswarm-rl}, versión experimental integrada \texttt{f05f5e0}. Se verificaron 44 pruebas y una instalación limpia con Python 3.12 y PyTorch CPU. Las comparaciones estadísticas se reproducen desde los CSV. Los scripts \texttt{generar\_figuras\_informe.py} y \texttt{generar\_figuras\_complementarias.py}, documentados en el README, permiten regenerar las figuras sin reentrenar. El registro de asistencia de IA y fuentes externas de código se encuentra en \texttt{shared/declaracion\_ia.md}. Los checkpoints no se versionan y algunos metadatos indican un árbol de trabajo modificado durante el entrenamiento, lo cual limita la reconstrucción exacta de las corridas. Se reconoce la contribución de Santiago Groba a la implementación propia de PPO y a su validación inicial.
+El código fuente, configuraciones, pruebas, curvas y resultados se encuentran en \url{https://github.com/VANAFA/magswarm-rl}, versión experimental integrada \texttt{f05f5e0}. Se verificaron 44 pruebas y una instalación limpia con Python 3.12 y PyTorch CPU. Las comparaciones estadísticas se reproducen desde los CSV. Los scripts \texttt{generar\_figuras\_informe.py} y \texttt{generar\_figuras\_complementarias.py}, documentados en el README, permiten regenerar las figuras sin reentrenar. Las fuentes externas de código y sus licencias se documentan en \texttt{shared/fuentes\_externas.md}. Los checkpoints no se versionan y algunos metadatos indican un árbol de trabajo modificado durante el entrenamiento, lo cual limita la reconstrucción exacta de las corridas. Se reconoce la contribución de Santiago Groba a la implementación propia de PPO y a su validación inicial.
 
 \begin{thebibliography}{99}
 \small
@@ -375,7 +374,7 @@ El código fuente, configuraciones, pruebas, curvas y resultados se encuentran e
 Durante el desarrollo del proyecto se utilizaron herramientas de inteligencia artificial generativa, particularmente ChatGPT (OpenAI, modelos GPT-5.6 y GPT-6.2) y Claude (Anthropic, modelos Opus 5.5, Fable 5.1 y Fable 5.2), como asistencia en las siguientes actividades:
 \begin{itemize}
     \item Investigación bibliográfica y comprensión de conceptos teóricos.
-    \item Desarrollo, implementación y depuración del entorno de simulación y de los algoritmos de aprendizaje por refuerzo.
+    \item Desarrollo, generación de código (incluidas implementaciones completas, como la de PPO propio) y depuración del entorno de simulación y de los algoritmos de aprendizaje por refuerzo.
     \item Diseño de protocolos experimentales, pruebas automatizadas y análisis de resultados.
     \item Generación de visualizaciones, documentación técnica y revisión del informe.
 \end{itemize}

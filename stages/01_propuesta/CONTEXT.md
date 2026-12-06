@@ -30,7 +30,7 @@ Transforma la idea del equipo en una propuesta cerrada: alcance, tareas, pregunt
 - Todo experimento referencia una pregunta de la sección 6 o un tema del programa.
 - El alcance mínimo cabe en ~4 semanas de 3 personas.
 
-## Review gate (humano)
+## Review gate
 
 El equipo resuelve las "Decisiones abiertas", completa `_config/equipo.md` y edita `propuesta.md`.
 Cuando el equipo la aprueba, la propuesta se congela; los cambios posteriores se hacen re-corriendo

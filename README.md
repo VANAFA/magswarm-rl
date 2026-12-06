@@ -54,6 +54,40 @@ Algunos scripts escriben directamente en la carpeta de curvas.
 
 ### Llevar: SAC, SAC + HER y ablación sin HER
 
+El repositorio incluye las curvas oficiales de entrenamiento.
+El script protege los CSV y las carpetas de ejecución existentes
+para evitar sobrescribir o mezclar experimentos.
+
+Para repetir los entrenamientos se recomienda utilizar una copia
+independiente del repositorio, con su propio entorno virtual.
+Antes de ejecutar los comandos de entrenamiento, archivar las
+curvas y las corridas anteriores:
+
+~~~bash
+backup="runs/respaldo_sac_$(date +%Y%m%d_%H%M%S)"
+mkdir -p "$backup/curvas" "$backup/corridas"
+
+for alg in sac sac_her sac_sparse; do
+    for seed in 0 1 2 3 4; do
+        nombre="${alg}_s${seed}"
+        curva="stages/05_entrenamiento/output/curvas/$nombre.csv"
+        corrida="runs/$nombre"
+
+        if [ -f "$curva" ]; then
+            mv "$curva" "$backup/curvas/"
+        fi
+
+        if [ -d "$corrida" ]; then
+            mv "$corrida" "$backup/corridas/"
+        fi
+    done
+done
+~~~
+
+Las curvas oficiales quedan preservadas en el respaldo.
+No reemplazar ni versionar los resultados oficiales con los
+de una nueva ejecución experimental.
+
 ~~~bash
 for seed in 0 1 2 3 4; do
     for config in sac_reach sac_her_reach sac_sparse_reach; do

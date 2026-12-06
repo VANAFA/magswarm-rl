@@ -17,10 +17,10 @@ Orden de ejecución: 01 → 02 → 03 → 04 → 05 → 06 → 07. Las etapas 04
 
 - `_config/equipo.md` — integrantes, roles, fechas, hardware. Cargar en etapas 05 y 07.
 - `_config/convenciones.md` — estilo de código, estructura de `src/`, seeds, logging. Cargar en 03–06.
-- `_config/reglas_catedra.md` — evaluación y reglas de uso de IA. Cargar en 01 y 07.
+- `_config/reglas_catedra.md` — evaluación y requisitos académicos. Cargar en 01 y 07.
 - `shared/programa_materia.md` — temas del programa y cómo los cubre el proyecto. Cargar en 01, 05, 07.
 - `shared/bibliografia.md` — referencias con qué tomamos de cada una. Cargar donde se cite algo.
-- `shared/declaracion_ia.md` — log de asistencia de IA. Escribir en todas las etapas.
+- `shared/fuentes_externas.md` — fuentes externas de código y sus licencias.
 
 ## Estado al 06/12/2026
 

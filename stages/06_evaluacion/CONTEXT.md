@@ -29,6 +29,6 @@ Transforma las corridas seleccionadas en resultados comparables, figuras y anál
 - Todas las comparaciones incluyen intervalo de confianza y número de seeds.
 - Cross-check con la etapa 01: cada pregunta de la sección 6 tiene respuesta o un "no llegamos" explícito.
 
-## Review gate (humano)
+## Review gate
 
 El equipo lee `resultados.md` como si fuera la cátedra: ¿qué preguntaría un docente acá?

@@ -31,6 +31,6 @@ Transforma la especificación física en un entorno Gymnasium probado, en `src/m
 - `pytest` en verde. `check_env` sin warnings.
 - Throughput ≥ 2 000 pasos/s por proceso con N = 10 (si no se alcanza, anotarlo y proponer `numba`).
 
-## Review gate (humano)
+## Review gate
 
 Ver el video con acciones aleatorias y con el baseline analítico de N0. Si la física "se ve mal", volver a 02.

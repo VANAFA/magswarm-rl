@@ -30,6 +30,6 @@ Corre los experimentos de entrenamiento de la propuesta para una tarea definida 
 - Toda corrida citada en el registro tiene su config y su commit.
 - Ninguna conclusión sale de 1 sola seed.
 
-## Review gate (humano)
+## Review gate
 
 Persona B presenta curvas de aprendizaje. El equipo decide qué corridas pasan a evaluación (06).

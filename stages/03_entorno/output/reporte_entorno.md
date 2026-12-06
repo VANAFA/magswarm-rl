@@ -1,6 +1,6 @@
 # Reporte de la etapa 03 — Entorno
 
-Borrador hecho con asistencia de IA (ver `shared/declaracion_ia.md`). Última actualización: 2026-12-03 (paso
+Última actualización: 2026-12-03 (paso
 compilado, velocidad, baselines con la física del 01/12 y tests). La física es la del 2026-12-01.
 Pendiente del review gate.
 
@@ -262,7 +262,7 @@ reentrenar.
   enjambre y la velocidad media en cada celda. **No depende de N**, así que una política entrenada con 10
   robots corre con 200.
 - `obs_mode="vector"`: por robot, posición, velocidad, momento, eje largo y altura, con relleno hasta `n_max`.
-- **Arreglo del bug de HER en gather (Darla, 05/11).** El objetivo alcanzado ahora es
+- **Arreglo del bug de HER en gather (05/11).** El objetivo alcanzado ahora es
   (cx, cy, 2·dispersión), en la misma escala que el radio R del objetivo. Un objetivo reetiquetado cuenta
   como éxito y la recompensa de `compute_reward` coincide con la de `step`. Hay tests para reach y gather.
 

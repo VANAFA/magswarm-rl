@@ -105,9 +105,14 @@ def generar_comparaciones(salida, env, reps):
     ]
     for nombre, curvas, algoritmos in casos:
         carpeta = salida / nombre
+        etiqueta_ppo = (
+            "PPO SB3 alternativo" if nombre == "reach"
+            else "PPO SB3 equivalente"
+        )
         subprocess.run([sys.executable, str(ROOT / "scripts/comparar.py"),
                         "--algoritmos", *algoritmos, "--curvas", str(curvas),
-                        "--salida", str(carpeta), "--reps", str(reps)],
+                        "--salida", str(carpeta), "--reps", str(reps),
+                        "--nombre-ppo-sb3", etiqueta_ppo],
                        cwd=ROOT, env=env, check=True)
         shutil.copyfile(carpeta / "comparacion_iqm.png", salida / f"{nombre}_iqm.png")
 

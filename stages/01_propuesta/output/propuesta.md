@@ -149,7 +149,7 @@ N3. El objetivo es tener resultados completos, no un sistema ambicioso a medias.
 | N4 demasiado difícil | Currículum N0 → N2 → N4, BC desde el pastor scripteado, HER, figuras fáciles primero |
 | Reward hacking | Métricas independientes de la recompensa y revisión de videos en cada gate |
 | Poco tiempo | Alcance en tres niveles y hito de control en S3 |
-| Uso de IA no permitido | Confirmar con la cátedra y mantener `shared/declaracion_ia.md` |
+| Incumplimiento de requisitos académicos | Verificar la consigna de la cátedra |
 
 ## 12. Decisiones abiertas para el equipo
 

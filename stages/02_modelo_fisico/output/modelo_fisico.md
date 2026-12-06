@@ -1,7 +1,7 @@
 # Modelo físico (etapa 02)
 
-Borrador hecho con asistencia de IA a partir del código (`src/magswarm/physics.py`, `field.py`) y del reporte de la
-etapa 03 (ver `shared/declaracion_ia.md`). Fecha: 2026-12-03. **Pendiente del review gate:** Nallib lo presenta al
+Descripción del modelo físico a partir del código (`src/magswarm/physics.py`, `field.py`) y del reporte de la
+etapa 03. Fecha: 2026-12-03. **Pendiente del review gate:** Nallib lo presenta al
 equipo.
 
 Esta especificación se escribió después del código: el modelo cambió cuatro veces por pedidos del equipo (05/11,

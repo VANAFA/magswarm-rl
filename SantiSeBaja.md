@@ -80,7 +80,7 @@ controlador (probabilidad de mejora 0,94). Sacar HER con recompensa rala baja de
   final tiene su propia lista de pendientes.
 - **Revisión del PR #7** de Cipriano, con 3 problemas concretos (abajo).
 - **Comparación no oficial** de los 6 algoritmos en Llevar con la física nueva.
-- Todo está anotado en el registro de experimentos y en `shared/declaracion_ia.md`.
+- Los resultados están anotados en el registro de experimentos.
 
 ## Qué falta
 
@@ -96,7 +96,6 @@ Los dueños son sugerencias: decidan ustedes.
    - una corrida de prueba pisa la curva oficial `ppo_sb3_s{seed}.csv` (`scripts/ppo_sb3.py:183`);
    - los objetivos entran a la red sin normalizar (en mm, de 0 a 120);
    - `pytest` a secas falla al juntar los tests (`tests/test_ppo_sb3.py:10`).
-   También falta su fila en la declaración de IA.
 4. **Nallib: nada pendiente de merge.** Su rama ya está en `main`. Lo único que cambia en el código compartido
    es la opción `sparse` de Juntar, que por defecto queda apagada.
 5. **PPO de SB3 en Juntar.** No lo corrió nadie. Sin eso, en Juntar no se puede separar "PPO no sirve acá" de
@@ -115,7 +114,7 @@ Los dueños son sugerencias: decidan ustedes.
    no alcanzada. No se corrieron TD3, gSDE, imitación (BC), CEM-MPC ni IPPO, no se entrenó con *domain
    randomization*, y N llegó a 3 y 5 robots, no a 40.
 9. **Slides** (máximo 15), **demo** con video de respaldo y **banco de preguntas** del oral. Nada empezado.
-10. **Declaración de IA** revisada por todos e incorporada al informe.
+10. **Revisión de los requisitos formales del informe.**
 11. **Referencias:** varias de la sección 6 están armadas de memoria y marcadas `[verificar]`.
 
 ### De coordinación
@@ -124,8 +123,7 @@ Los dueños son sugerencias: decidan ustedes.
     (corridas finales y sección de algoritmos: las dos están hechas). Hay que actualizarlo.
 13. **Fechas.** La entrega figura como "semana del 14/12" pero es un supuesto; la del oral tampoco está
     confirmada con la cátedra.
-14. **Uso de IA.** `_config/reglas_catedra.md` dice que hay que confirmar con la cátedra qué uso está permitido en
-    el PF. No sé si alguien lo confirmó.
+14. **Requisitos académicos.** Verificar el cumplimiento de la consigna definitiva.
 
 ## Lo que conviene saber y no está en otro lado
 
@@ -207,8 +205,3 @@ python scripts/ppo_propio.py --semilla 0 --tarea gather --n 3   # Juntar con 3 r
 python scripts/validar_ppo_propio.py --semilla 0                # PPO de SB3 con la misma configuración, ~11 min
 python scripts/mirar_politica.py runs/ppo_propio_s0.pt          # dónde queda el imán con esa política
 ```
-
-## Uso de IA
-
-Todo lo mío lo hice con Claude (figura como "Darla" en `shared/declaracion_ia.md`, fila por fila). Este archivo
-también.

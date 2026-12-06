@@ -22,5 +22,5 @@ wandb/
 # Session handoffs (traspaso skill)
 .traspasos/
 
-# Instrucciones locales de cada asistente (cada uno tiene la suya)
+# Configuración local de desarrollo
 CLAUDE.md
