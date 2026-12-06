@@ -1,0 +1,389 @@
+% M.A.G.N.E.T.O. -- English report (pdfLaTeX).
+% Figures are read from figures/ or the project root.
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{lmodern,microtype,amsmath,amssymb,booktabs,graphicx,tabularx}
+\usepackage[margin=1.9cm,columnsep=0.65cm]{geometry}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{placeins,float}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{1em}
+\setlength{\parskip}{0pt}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\dbltopfraction}{0.92}
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\textfraction}{0.05}
+\renewcommand{\dblfloatpagefraction}{0.75}
+\setcounter{dbltopnumber}{4}
+\newcommand{\taskReach}{\textit{Reach}}
+\newcommand{\taskGather}{\textit{Gather}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\ind}{\mathbf{1}}
+\newcommand{\figfile}[2]{\IfFileExists{figures_en/#1}{\includegraphics[width=\linewidth,height=#2,keepaspectratio]{figures_en/#1}}{\IfFileExists{figures/#1}{\includegraphics[width=\linewidth,height=#2,keepaspectratio]{figures/#1}}{\IfFileExists{#1}{\includegraphics[width=\linewidth,height=#2,keepaspectratio]{#1}}{\fbox{\parbox[c][#2][c]{0.91\linewidth}{\centering Figure not available\\\texttt{\detokenize{#1}}}}}}}}
+\title{\textbf{\LARGE M.A.G.N.E.T.O.}\\[0.4em]{\large Magnetic Agents Gathered \& Navigated by Experience-Trained Operators}}
+
+\author{Joaquín Di Cola \and Valentino Nallib Fadel \and Cipriano Oss Teruel \and Santiago Luis Groba Alonso}
+\date{Universidad de San Andrés --- I404 Reinforcement Learning}
+\begin{document}
+\maketitle
+\begin{abstract}
+We study autonomous control of magnetic microrobots using reinforcement learning (RL) in a simulator based on a rotating-field actuator. Two goal-conditioned tasks are considered: positional control of a single robot and gathering of three or five robots. We compare a manual controller, PPO implemented from scratch, Stable-Baselines3 PPO, SAC, and SAC with Hindsight Experience Replay (HER). With five training seeds and 100,000 nominal steps per run, dense-reward SAC achieved a mean final success rate of 100\,\% versus 92\,\% for the manual controller in positional control. In gathering, SAC+HER achieved 100\,\% versus 30\,\% and 11\,\% for the manual controller with three and five robots, respectively. A sparse-reward ablation showed a 26-percentage-point improvement when HER was included. Independent evaluation confirmed strong SAC performance, while robustness and goal-maintenance tests revealed limitations in generalization and stability.
+\end{abstract}
+
+\section{Objectives}
+The overall objective of this work is to study autonomous control of magnetic microrobots using reinforcement learning, with a shared actuator in a physically grounded environment. Two main tasks are addressed: positional control of a single microrobot (\taskReach) and gathering of three and five microrobots (\taskGather).
+
+To this end, we aim to develop and verify a simulator representing the magnetic field, actuator dynamics, and interactions between robots, and to compare learned policies with a manual controller, distinguishing the effect of the number of robots in the configurations evaluated.
+
+We also aim to compare PPO and SAC under a common nominal interaction budget, validate our own PPO implementation against Stable-Baselines3 with equivalent hyperparameters, and assess the contribution of HER under a sparse reward. Finally, we seek to characterize the robustness of the learned policies, the persistence of success, and the observed failure modes.
+
+
+
+
+
+
+
+
+
+
+\section{Introduction and motivation}
+Magnetic manipulation allows small bodies to be actuated without incorporating an individual motor into each one. Yang et al.\ \cite{yang} demonstrated that mass-produced magnetic microrobots can self-assemble and perform collective tasks using an external field. Coordinating the field is a nonlinear control problem: actions applied to a shared actuator simultaneously affect robots that interact with one another. Increasing the number of bodies does not increase the number of agent commands; therefore, control of the collective configuration is indirect and underactuated.
+
+The learning environment developed in this work uses a rotating actuator with four continuous commands, spatial observations, and goals that vary across episodes. The problem combines exploration, goal-conditioned control, and physical constraints. Dense rewards provide a progress signal, whereas sparse rewards allow us to study the use of relabeled experience. The two selected algorithm families differ both in their use of transitions and in their optimization; thus, we evaluate specific configurations rather than claim universal superiority of either family.
+
+\section{Related work}
+The MagMan platform by Zemánek and Hurák \cite{magman} uses coil-generated fields for planar object manipulation. Becker et al.\ \cite{becker} study how to control robot populations with a global input, a conceptual precursor to the collective control problem addressed here. In magnetic microrobotics, Abbasi et al.\ \cite{abbasi} study three-dimensional positional control using RL, and Behrens and Ruder \cite{behrens} employ SAC to learn the locomotion of a helical microrobot in a fluid medium. Unlike those systems, this work examines a shared rotating actuator with dry-contact dynamics and positional and gathering goals. Our contribution is the integration of the physical model, the RL environment, and a controlled comparison of algorithms, rather than the invention of a new learning algorithm.
+
+\section{Simulation environment}
+\subsection{Physical model}
+The system reproduces the configuration in \cite{yang}: two NdFeB blocks of opposite polarity attached to a bar rotating beneath a square table with a side length of 120 mm. The axis can move in three dimensions; the rotation frequency and vertical separation allow the field strength and dynamics to be varied. The robots are rigid bodies measuring $0.6\times0.3\times0.3$ mm and weighing 0.1 mg, with gravity, contact, and dry friction integrated using MuJoCo (\url{https://mujoco.org/}).
+
+The field $\mathbf B$ is the superposition of the fields of the two uniformly polarized cuboids, translated and rotated according to the actuator. Their dimensions were fitted to the measurements in \cite{yang}, since they are not directly reported. The moment of each robot combines a body-aligned remanent component and an induced component:
+\begin{equation}
+\mathbf m=\mathbf m_{\rm rem}+\chi\mathbf B .
+\end{equation}
+With $J_B$ denoting the spatial Jacobian of the field, the external force and torque are
+\begin{align}
+\mathbf F &=J_B^\top(\mathbf m_{\rm rem}+\chi\mathbf B),\\
+\boldsymbol\tau &=\mathbf m_{\rm rem}\times\mathbf B.
+\end{align}
+Robot interactions are approximated using two dipoles per body, with mutual forces decaying as $d^{-4}$, short-distance regularization, and a cutoff at 3 mm. The model includes interaction forces and torques, as well as box--box and box--table contacts.
+\begin{table}[htbp]
+\centering\small
+\caption{Nominal simulator parameters.}
+\label{tab:fisica}
+\begin{tabular}{@{}lr@{}}
+\toprule Parameter & Value\\\midrule
+Maximum frequency & 15 Hz\\
+Magnet--table separation & 9.6--42 mm\\
+Maximum XY speed & 20 mm/s\\
+Maximum Z speed & 90 mm/s\\
+Maximum field & 0.35 T\\
+Table / robot--robot friction & 0.40 / 0.25\\
+Integration / field & 0.1 / 0.5 ms\\
+Control step & 50 ms\\\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[htbp]
+\centering\figfile{entorno.png}{5.0cm}
+\caption{Simulator view and close-up of the microrobots. The illustrative scene contains ten robots; experimental comparisons use one, three, and five.}
+\label{fig:entorno}
+\end{figure}
+
+\subsection{RL problem formulation}
+The physical state $s_t$ comprises robot positions, orientations, and velocities, as well as the actuator state. The dynamics define a transition $P(s_{t+1}\mid s_t,a_t)$, with variable initial conditions and goals. The agent receives a dictionary observation $o_t$: 441 observation components (9 from the actuator and three $12\times12$ grids), an achieved goal, and a desired goal. The goals have two components in \taskReach\ and three in \taskGather. Since the representation does not expose the full rigid-body dynamics, the observed problem can be interpreted as partially observable (POMDP). The evaluated policies are memoryless and use the current observation.
+
+The action $a_t\in[-1,1]^4$ sets the actuator frequency and velocity commands:
+\begin{align}
+f^*&=7.5(a_0+1)\ \mathrm{Hz},\\
+v_x^*&=20a_1,\quad v_y^*=20a_2,\\
+\dot g^*&=-90a_3,
+\end{align}
+where velocities are in mm/s and $g$ is the vertical separation. The simulator enforces velocity, acceleration, and travel limits. Nominal episodes end upon success or after 300 steps (15 s). The objective is to maximize $\E_\pi[\sum_t\gamma^t r_t]$; the success rate is measured separately.
+
+\subsection{Validation and approximations}
+The field was verified against Magpylib (\url{https://magpylib.readthedocs.io/}), the Jacobian against finite differences, and the forces as the gradient of energy. Cancellation of internal forces and head-to-tail attraction were also verified. Integration was checked by reducing the time step. The model reproduces 73 of 96 values from the reference study within the tolerances defined in \texttt{paper\_check.py}. Rotation, orbital dragging, and loss of dragging at high frequencies are reproduced, although not all magnitudes agree.
+\begin{figure}[htbp]
+\centering\figfile{validacion.png}{5.0cm}
+\caption{Quantitative validation of the simulator against the measurements of Yang et al.\ \cite{yang}. Values are assessed against the tolerances defined in the repository.}
+\label{fig:validacion}
+\end{figure}
+In the final version of the physical model, the Numba-compiled step was checked against the reference loop through numerical equivalence tests. Integration of forces at discrete intervals, linear induction, idealized contact, and fitted magnet dimensions are simplifications of the physical model.
+
+\section{Tasks, rewards, and baselines}
+\subsection{Positional control (\taskReach)}
+The objective is to move a robot at position $\mathbf p$ toward a random point $\mathbf q$. With $d=\|\mathbf p-\mathbf q\|_2$ in mm, success is defined by $d\leq5$ mm. Two reward functions are used:
+\begin{align}
+r_{\rm d}&=-d/20+\ind_{\{d\leq5\}},\\
+r_{\rm r}&=\begin{cases}0 & d\leq5,\\-1&d>5.\end{cases}
+\end{align}
+The manual controller selects the nearest magnet, aims ahead of the robot toward the goal, and uses a stopped motor and the minimum permitted separation.
+
+\subsection{Gathering (\taskGather)}
+For $N\in\{3,5\}$, the positions $\mathbf p_i$ define the centroid $\mathbf c$ and RMS dispersion $\sigma$:
+\begin{align}
+\mathbf c&=\frac1N\sum_i\mathbf p_i,\\
+\sigma&=\sqrt{\frac1N\sum_i\|\mathbf p_i-\mathbf c\|^2}.
+\end{align}
+The desired goal is $(q_x,q_y,R)$, with $R$ between 16 and 24 mm; the achieved goal is $(c_x,c_y,2\sigma)$. Success $S$ is defined as
+\begin{equation}
+S=\{\|\mathbf c-\mathbf q\|\leq R/4,\; 2\sigma\leq R\}.
+\end{equation}
+The dense and sparse rewards are
+\begin{align}
+r_{\rm d}&=-\frac{\|\mathbf c-\mathbf q\|+\max(0,2\sigma-R)/2}{20}+\ind_S,\\
+r_{\rm r}&=\ind_S-1.
+\end{align}
+The manual controller drags toward the center the robot closest to the goal among those located outside half the radius; if none remains, it parks a magnet at the center. Both manual controllers use the true simulator state and thus constitute privileged baselines rather than optimal controllers. The dense rewards are distance penalties, not potential-based shaping \cite{ng}. The gathering criterion summarizes the geometry and can indicate success even when a robot is outside the region.
+
+\section{Evolution of the development}
+\textbf{Model definition and changes.} The initial approach considered independent sources and particles magnetized by induction. During development, we chose to reproduce the actuator of Yang et al., with blocks of opposite polarity and rigid bodies with remanent moments. The overdamped dynamics of the first design were abandoned in favor of dry contact with inertia. This required reformulating the actions and physical integration; the preliminary references do not describe the final model.
+
+\textbf{Scope and initial difficulties.} We prioritized \taskReach\ and \taskGather, the use of HER, and comparison with the manual controller using five seeds and confidence intervals. With the preliminary physical model, some PPO policies ended up performing worse than untrained policies. Instrumented analysis detected actuator saturation and tested two hyperparameter changes, without a consistent solution (Section~\ref{sec:diag}). In parallel, the gathering criterion was audited and HER goal relabeling was enabled for this task.
+
+\textbf{Physical model revision and validation.} The final version incorporated wider magnets, recalibrated friction, and higher vertical speed. Since these changes affected the transitions, the earlier learning curves were separated from the final ones. The field and actuator calculations were subsequently compiled using Numba, preserving the reference-step results in equivalence tests. PPO was rerun without changing the algorithm and compared with SB3; weak fields and actuator limits continued to appear in low-success policies.
+
+\textbf{Experimental completion.} Five seeds per SAC variant were completed for positional control, including the ablation without HER; gathering runs and the manual baseline were consolidated. Preliminary results were archived separately from the official curves. The three statistical comparisons were reproduced from the CSV files, and a clean CPU installation was verified. Neither rewards nor parameters were retrospectively adjusted to improve the result of a seed.
+
+The decisions and evidence from these stages are recorded in the repository documents on the physical model, tasks, experiment log, and results. This evolution explains why the protocol compares only policies from the final physical model; tests from the earlier version are used solely as historical evidence for the diagnosis.
+
+\section{Methods}
+\subsection{Custom PPO and validation}
+PPO \cite{ppo} is an on-policy policy-gradient method. Our implementation, written in PyTorch following the self-contained style of CleanRL \cite{cleanrl}, collects 1,024 transitions per rollout (eight environments, 128 steps), computes advantages using GAE \cite{gae}, and performs ten update epochs with minibatches of 256. The actor and critic are separate networks with two hidden layers of 64 neurons and tanh activation.
+
+For the critic $V$, the TD error and advantage, omitting episode-end masks from the notation, are
+\begin{align}
+\delta_t&=r_t+\gamma V(o_{t+1})-V(o_t),\\
+A_t&=\delta_t+\gamma\lambda A_{t+1}.
+\end{align}
+The clipped actor objective is
+\begin{equation}
+L^{\rm clip}=\E_t[\min(\rho_t\hat A_t,\bar\rho_t\hat A_t)],
+\end{equation}
+where $\rho_t=\pi_\theta(a_t|o_t)/\pi_{\rm old}(a_t|o_t)$ and $\bar\rho_t=\operatorname{clip}(\rho_t,1-\epsilon,1+\epsilon)$. The combined loss $-L^{\rm clip}+c_v\E[(V-R_t)^2]-c_e\E[H(\pi)]$ is minimized, where $R_t=A_t+V(o_t)$ and $\hat A_t$ is the normalized advantage.
+
+The actor uses a Gaussian distribution with a learned, state-independent standard deviation. The sampled action is retained to compute its probability, although the environment clips it. Observations are scaled using their fixed bounds and training rewards by 0.1. Reported returns are not scaled. Value bootstrapping is applied at time-limit truncations \cite{pardo}, and the gradient norm is clipped at 0.5. Training completes 98 rollouts, equivalent to 100,352 transitions and 3,920 gradient updates.
+
+This implementation is compared with Stable-Baselines3 (SB3) PPO \cite{sb3} under an equivalent configuration. In \taskReach, an alternative SB3 configuration with larger networks and a different rollout size is also evaluated. The two baselines are kept distinct in the analysis.
+
+\subsection{SAC and HER}
+SAC \cite{sac} is an off-policy actor--critic method that reuses transitions from a buffer and maximizes entropy-regularized return. With two critics and target networks, the value target takes the form
+\begin{equation}
+\begin{split}
+y_t=r_t+\gamma(1-d_t)\big[&\min_{j=1,2}Q_{\bar\phi_j}(o_{t+1},a')\\
+&-\alpha\log\pi(a'|o_{t+1})\big],
+\end{split}
+\end{equation}
+where $a'\sim\pi(\cdot|o_{t+1})$ and $d_t$ indicates true termination. The entropy coefficient $\alpha$ is tuned automatically. The critics are updated by minimizing the squared error relative to $y_t$.
+
+HER \cite{her} allows failed experiences to be reused by replacing the goal with one achieved later in the same episode (the \texttt{future} strategy). SB3 generates relabeled samples when sampling the buffer and recomputes their rewards; there is no need to permanently duplicate every transition. Four additional goals are used. Original termination flags are retained during relabeling, a limitation to consider. We use \texttt{MultiInputPolicy} with separate observations and goals. Comparing sparse-reward SAC with and without HER controls for changes in the reward.
+
+\begin{table*}[t]
+\centering\small
+\caption{Main hyperparameters. Equivalent SB3 PPO retains the custom PPO configuration. SAC shares the column parameters across variants; HER is applied only to the indicated variants.}
+\label{tab:hiper}
+\begin{tabular}{@{}llll@{}}
+\toprule Parameter & Custom / equivalent PPO & Alternative SB3 PPO & SAC\\\midrule
+Learning rate & $3\times10^{-4}$ & $3\times10^{-4}$ & $3\times10^{-4}$\\
+$\gamma$ & 0.99 & 0.99 & 0.98\\
+Environments $\times$ rollout steps & $8\times128$ & $16\times256$ & 1 environment\\
+Minibatch / batch & 256 & 1,024 & 256\\
+Networks & $64,64$; tanh & $256,256$; ReLU & $256,256$; ReLU\\
+GAE $\lambda$; clip $\epsilon$ & 0.95; 0.2 & 0.95; 0.2 & ---\\
+Entropy coefficient & 0 & 0 & Automatic\\
+Reward scale & 0.1 & 1 & 1\\
+Buffer & --- & --- & $10^6$ (Reach), $10^5$ (Gather)\\
+Learning starts & --- & --- & $10^4$ steps\\
+Target network update & --- & --- & $\tau=0.005$\\\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Experimental protocol}
+Configurations are trained with seeds 0--4 and 100,000 nominal steps: SAC reaches 100,000, custom and equivalent PPO 100,352, and alternative PPO 102,400 to complete their rollouts. SAC performs approximately 90,000 updates after 10,000 initial steps. The computational budget is not matched. Deterministic evaluation uses 20 episodes with seeds 10,000--10,019, approximately every 5,000 steps. For the manual controller, five disjoint batches of 20 episodes use seeds $10{,}000+20k$ to $10{,}019+20k$.
+
+We report the mean and interquartile mean (IQM, the mean of the middle 50\,\%), 95\,\% confidence intervals (CIs) from stratified bootstrap with 10,000 resamples, and the probability of improvement over the manual controller (ties weighted by 0.5), using \texttt{rliable} \cite{rliable}. Each RL run contributes one success rate; the manual batches are not training seeds. Dense and sparse rewards are not compared by absolute return. In \taskReach, an independent evaluation of the final SAC checkpoints is added, using the same 100 scenarios (seeds 1000--1099) per policy, without retrospective selection of the best seeds.
+
+\section{Results}
+\subsection{Positional control: algorithm comparison}
+\begin{table*}[t]
+\centering\small
+\caption{Final success in positional control (\taskReach). Five runs per configuration, 20 episodes per run; manual controller: five disjoint batches. 95\,\% CIs for the mean and IQM; bootstrap with 10,000 resamples. $P$ is the estimated probability of improvement over the manual controller.}
+\label{tab:reach}
+\begin{tabular}{@{}lrrr@{}}
+\toprule Method & Mean [CI] (\%) & IQM [CI] (\%) & $P$ [CI]\\\midrule
+Manual & 92 [88; 95] & 93.3 [86.7; 95] & ---\\
+Custom PPO & 41 [19; 64] & 36.7 [11.7; 73.3] & 0.02 [0; 0.12]\\
+Alternative SB3 PPO & 34 [18; 49] & 35 [11.7; 51.7] & 0 [0; 0]\\
+Dense-reward SAC & \textbf{100 [100; 100]} & 100 [100; 100] & 1 [1; 1]\\
+SAC+HER & 95 [91; 99] & 95 [90; 100] & 0.66 [0.28; 0.94]\\
+Sparse SAC without HER & 69 [62; 76] & 68.3 [60; 78.3] & 0 [0; 0]\\\bottomrule
+\end{tabular}
+\end{table*}
+\begin{figure*}[t]
+\centering\figfile{reach_iqm.png}{5.8cm}
+\caption{Mean and IQM of final success for the six \taskReach\ configurations, with five runs per method and 95\,\% CIs. Horizontal axis: success fraction between 0 and 1.}
+\label{fig:reach}
+\end{figure*}
+Dense-reward SAC achieves the highest observed success rate, eight percentage points above the manual controller (Table~\ref{tab:reach}). PPO shows high variability and a lower mean than the controller. SAC+HER achieves high success even with a sparse reward. The degenerate CIs $[100;100]$ describe the five observed runs; they do not guarantee universal success. Configurations differ in gradient updates, architecture, and, in some cases, reward, so the result does not isolate a causal effect of the algorithm family.
+
+\subsection{Gathering: collective control}
+\begin{table*}[t]
+\centering\small
+\caption{Final success in \taskGather. Five runs per configuration and 20 episodes per run. 95\,\% bootstrap CIs; comparisons are separated by robot count.}
+\label{tab:gather}
+\begin{tabular}{@{}rlrrr@{}}
+\toprule $N$ & Method & Mean [CI] (\%) & IQM [CI] (\%) & $P$ [CI]\\\midrule
+3 & Manual & 30 [21; 40] & 28.3 [18.3; 45] & ---\\
+3 & Custom PPO & 6 [1; 13] & 3.3 [0; 15] & 0.04 [0; 0.24]\\
+3 & Equivalent SB3 PPO & 5 [0; 13] & 1.7 [0; 15] & 0.04 [0; 0.24]\\
+3 & SAC+HER & \textbf{100 [100; 100]} & 100 [100; 100] & 1 [1; 1]\\
+5 & Manual & 11 [10; 13] & 10 [10; 13.3] & ---\\
+5 & SAC+HER & \textbf{100 [100; 100]} & 100 [100; 100] & 1 [1; 1]\\\bottomrule
+\end{tabular}
+\end{table*}
+\begin{figure*}[t]
+\centering\figfile{gather3_iqm.png}{4.5cm}
+\caption{Final success in three-robot gathering; mean, IQM, and 95\,\% CIs, five runs per method. Horizontal axis: success fraction between 0 and 1.}
+\label{fig:gather3}
+\end{figure*}
+\begin{figure*}[t]
+\centering\figfile{gather5_iqm.png}{3.3cm}
+\caption{Final success in five-robot gathering, using the same evaluation protocol as Figure~\ref{fig:gather3}.}
+\label{fig:gather5}
+\end{figure*}
+SAC+HER achieved an observed success rate of 100\,\% for both $N=3$ and $N=5$. The manual controller fell from 30\,\% to 11\,\%, highlighting the difficulty of its sequential strategy under a field that acts on all robots. For SAC+HER, five independent policies were trained for each $N$; no single policy was shown to generalize across swarm sizes or to arbitrary sizes. No nominal PPO results are available for $N=5$ (Table~\ref{tab:gather}).
+
+\subsection{Validation of custom PPO}
+The equivalent SB3 comparison yields 35\,\% [9; 62] versus 41\,\% [19; 64] for custom PPO in \taskReach. In three-robot \taskGather, the means are 5\,\% and 6\,\%, respectively. The procedure and interpretation of this validation are developed in the diagnostic case study (Section~\ref{sec:diag}); it should not be confused with alternative PPO in Table~\ref{tab:reach}.
+
+\subsection{HER ablation and independent evaluation}
+With a sparse reward, retaining the general SAC hyperparameters and adding HER increases periodic evaluation success from 69\,\% to 95\,\% (+26 percentage points). In the independent evaluation, the improvement is from 63.2\,\% to 97.4\,\% (+34.2 points); HER outperforms the variant without relabeling on all five seeds. This supports the usefulness of HER in the problem studied. Comparing dense-reward SAC with SAC+HER cannot isolate that effect because the reward also changes.
+\begin{table*}[t]
+\centering\small
+\caption{Independent evaluation of \taskReach: 100 common scenarios per final policy (five seeds per variant) and 100 for the manual controller. Descriptive metrics; these are not 500 distinct scenarios or 500 independent seeds.}
+\label{tab:ind}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule Metric & Manual & Dense SAC & SAC+HER & Sparse SAC\\\midrule
+Successful / total episodes & 88/100 & 487/500 & 487/500 & 316/500\\
+Success (\%) & 88 & 97.4 & 97.4 & 63.2\\
+Mean total steps & 110.04 & 43.72 & 35.07 & 155.36\\
+Time to success (s) & 4.21 & 1.84 & 1.40 & 3.56\\
+Mean energy indicator & 0.867 & 0.375 & 0.483 & 0.517\\
+Mean action variation & 0.106 & 0.692 & 0.932 & 1.083\\
+Mean final distance (mm) & 5.42 & 4.97 & 5.73 & 20.73\\\bottomrule
+\end{tabular}
+\end{table*}
+Dense-reward SAC and SAC+HER achieve the same observed mean on independent scenarios (Table~\ref{tab:ind}), which does not imply statistical equivalence. SAC+HER solves successful episodes more quickly; dense-reward SAC has the lowest energy indicator. The manual controller produces smoother actions. Energy is a simulator proxy, not an electrical measurement in joules; smoothness is estimated using squared action variations. Time to success is calculated only for successful episodes. The five seeds of each SAC variant in \taskReach\ were trained simultaneously on an RTX 4070 SUPER: 21 min 37 s (dense), 25 min 16 s (HER), and 23 min 50 s (sparse). These are batch times, not per-agent computational comparisons.
+
+\subsection{Robustness and goal persistence}
+The five SAC+HER policies for $N=3$ were evaluated without retraining on the 20 periodic evaluation scenarios, changing one physical parameter at a time. With rotational damping of 50 or 200 nN$\cdot$mm$\cdot$s, robot--robot friction of 0.15 or 0.35, and robot--table friction of 0.50, mean success was 100\,\%; with robot--table friction of 0.30, it was 99\,\%. This provides evidence of local robustness in simulation, not of real-world transfer or robustness to simultaneous changes.
+\begin{table}[H]
+\centering\small
+\caption{Persistence of SAC+HER success without early termination. Five policies and 20 episodes per policy for each $N$; descriptive averages.}
+\label{tab:hold}
+\begin{tabular}{@{}lrr@{}}
+\toprule Metric (\%) & $N=3$ & $N=5$\\\midrule
+Success reached & 100 & 100\\
+Success 1 s later & 65 & 79\\
+Success 3 s later & 67 & 81\\
+Success 5 s later & 68 & 83\\
+Time in success thereafter & 69.0 & 81.8\\
+Final success & 65 & 84\\
+All inside at the end & 100 & 100\\\bottomrule
+\end{tabular}
+\end{table}
+When episodes continue after the first success, the centroid and dispersion criterion is not always maintained (Table~\ref{tab:hold}). The fact that all robots are inside at the end of 100\,\% of episodes does not contradict this finding: being inside the circle does not necessarily satisfy the additional concentration and centering requirement. The nominal reward and termination rule do not explicitly optimize subsequent persistence.
+
+\section{Case study: PPO diagnosis}\label{sec:diag}
+\textbf{Symptom.} With the preliminary physical model, custom PPO finished with success rates of 15, 70, 55, 5, and 75\,\% in \taskReach\ (mean 44\,\%), compared with 19\,\% before training. Seeds 0 and 3 performed worse than the initial policy. Seed 0 had reached 70\,\% at 45,000 steps and subsequently lost performance. Success with stochastic actions during training also fell, from 87\,\% to approximately 20\,\%; this was not merely an effect of evaluating with the mean action.
+
+\textbf{Hypotheses.} The initial diagnostic record documents two lines of investigation. One possibility was a problem in the PPO update: excessively large policy steps, action clipping, or loss of exploration through contraction of the Gaussian standard deviation. Another was a difficulty in the environment: the episode begins with the magnet at 42 mm and the motor stopped; a policy that keeps the magnet far away receives a weak signal about how to move the robots. Moreover, a persistent bias in a velocity action drives the actuator to its limits. The first explanation predicts anomalies in internal PPO metrics; the second predicts failures associated with the physical state that persist in another implementation of the same algorithm.
+
+\textbf{Discriminating experiment.} PPO was instrumented to observe action means and standard deviations, approximate KL divergence, the fraction of clipped samples, and critic explained variance. A decreasing learning rate and then longer rollouts were tested. The comparison against equivalent SB3, proposed in that diagnosis and completed with the final physical model, retained the network, normalization, reward scale, hyperparameters, seeds, and effective budget of 100,352 steps. If a problem unique to the custom code dominated the failure, SB3 would be expected to improve consistently under the same conditions. Finally, deterministic evaluations were reproduced to inspect the commands and the physical state at termination.
+
+\begin{table}[H]
+\centering\small
+\caption{Historical PPO tests with the preliminary physical model; final success of the two problematic seeds. Descriptive data, not included in the final comparisons.}
+\label{tab:diagold}
+\begin{tabular}{@{}p{0.65\linewidth}rr@{}}
+\toprule Variant & s0 & s3\\\midrule
+Original & 15\,\% & 5\,\%\\
+Decreasing learning rate & 15\,\% & 25\,\%\\
+Previous + 4,096-step rollout, batch 1,024 & 0\,\% & 50\,\%\\\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Evidence and resolution.} In the initial instrumented tests, KL was below 0.012, the clipped fraction below 0.23, and the Gaussian standard deviation only changed from 1 to 0.9. The critic explained approximately 0\,\% of the variance in returns during the first 45,000 steps of the failed seeds. The hyperparameter changes (Table~\ref{tab:diagold}) did not consistently resolve the issue; the instrumented run is not retained in the repository, and its results come from the diagnostic note rather than the official curves.
+
+With the final physical model, the final means of custom PPO and equivalent SB3 were 41\,\% [19; 64] and 35\,\% [9; 62]. The mean across curve evaluations, excluding step zero, was 33\,\% [20; 46] and 31\,\% [17; 45], respectively. The empirical probability of improvement of custom PPO over SB3 was 0.56. Both show dispersion and drops between evaluations (Figure~\ref{fig:ppocurves}). In three-robot gathering, the equivalent results were 6\,\% [1; 13] and 5\,\% [0; 13]. This weakens the hypothesis of an error unique to the custom implementation, without demonstrating statistical equivalence or ruling out shared errors.
+
+\begin{figure*}[t]
+\centering\figfile{ppo_diagnostico.png}{6.6cm}
+\caption{Diagnosis in \taskReach\ with the final physical model: curves for the five seeds of custom PPO and equivalent SB3 (20 deterministic episodes per evaluation). Thin lines represent individual runs; the black line is their mean. Pointwise intervals are not shown; CIs for final success and the curve mean are reported in the text. Source: official custom PPO CSV files and \texttt{curvas/validacion/}.}
+\label{fig:ppocurves}
+\end{figure*}
+
+The final custom PPO policies exhibit distinct behaviors: seed 0 (85\,\%) brings the magnet as close as 9.6 mm and rotates at approximately 3.5 Hz; seed 3 (10\,\%) maintains 42 mm in all episodes and stops the motor; seed 2 (15\,\%) does bring the magnet closer but ends up against a corner. In three-robot \taskGather, all five policies maintain 41--42 mm in the inspected episodes. These data support an explanation based on exploration and actuator saturation; they do not constitute causal proof of the mechanism. PPO and the initial distribution were not modified in the final runs in order to preserve the protocol. SAC and SAC+HER, which achieved higher success rates, were used to perform the tasks; we do not claim to have resolved the PPO failure.
+
+\textbf{Traceability.} The note \href{https://github.com/VANAFA/magswarm-rl/blob/f05f5e0/stages/05_entrenamiento/output/colapso_ppo_propio.md}{\texttt{colapso\_ppo\_propio.md}} documents the initial diagnosis and its repetition with the final model. The \taskReach\ curves are in \texttt{curvas/ppo\_propio\_s*.csv} and \texttt{curvas/validacion/ppo\_sb3\_s*.csv} of stage 05. The \taskGather\ validation was integrated in commit \href{https://github.com/VANAFA/magswarm-rl/commit/8d1aac1}{\texttt{8d1aac1}}. The script \texttt{mirar\_politica.py} allows saved policies to be inspected.
+
+\textbf{Lesson.} In future runs, we would record action distributions, KL divergence, standard deviation, explained variance, distance to the table, and the frequency of saturation along each axis from the outset, together with success and return. A subsequent experiment could vary the actuator initialization in a controlled manner to test the weak-field hypothesis. That intervention was not performed in the official protocol. The diagnosis illustrates why the reward curve alone is insufficient to interpret an agent that fails to learn.
+
+\FloatBarrier
+\section{Analysis of learned behaviors}
+\textbf{Positional control.} Videos of scenario 1000 show success for the manual controller, SAC, and SAC+HER in 132, 23, and 29 steps, respectively (training seed 0 for RL). These are illustrative examples, not a representative sample. The videos and their metadata are available in the \href{https://github.com/VANAFA/magswarm-rl/tree/f05f5e0/stages/06_evaluacion/output/evidencias_joaco/videos}{repository}. The manual controller stops rotation and directs the magnet using a geometric rule. In the independent evaluation (Table~\ref{tab:ind}), dense-reward SAC and SAC+HER reduce the steps to success relative to the manual controller by 56.2\,\% and 66.7\,\%, respectively. Higher speed is accompanied by larger action variations. Dense-reward SAC has the lowest energy indicator; SAC+HER solves the task faster, but no universal strategy can be inferred from the videos.
+
+\textbf{Gathering.} The subsequent diagnostic note describes SAC+HER operating with separations of 20--25 mm and a frequency of 15 Hz, in contrast to the distant magnet observed in PPO. This is a qualitative observation of behavior, not an average across the five seeds or proof that the frequency is optimal. In particular, 15 Hz corresponds to a regime in which the physical calibration shows discrepancies. The manual controller, which attempts to drag robots sequentially, must contend with the simultaneous effect of the second magnet; its success falls as the number of robots increases. Learned policies can coordinate the shared field with higher success rates at both evaluated swarm sizes. However, the experiment without early termination (Table~\ref{tab:hold}) shows that reaching the goal does not guarantee maintaining it. Consequently, evaluation of a useful policy should include not only the first success but also subsequent behavior.
+
+The replay buffer and entropy regularization could contribute to the difference between PPO and SAC, but the causal effect of each mechanism was not isolated. Observed behaviors can guide new experiments, not replace them.
+
+\section{Limitations and future work}
+The model does not fully reproduce the orbits, launches, and forces of the experimental system, particularly at 15 Hz. No physical transfer tests were conducted. The evaluation uses five seeds, and the bootstrap CIs do not quantify all sources of uncertainty. In gathering, PPO was evaluated under the nominal protocol only for three robots; the independent evaluation of 100 scenarios per policy performed for SAC in \taskReach\ was not repeated. Robustness in \taskReach\ was also not reevaluated with the final physical model.
+
+The \taskGather\ success criterion is not equivalent to requiring all robots to be inside the region. For example, with goal $(50,50)$ mm, $R=20$ mm, and positions $(48,50)$, $(52,50)$, $(50,48)$, $(50,52)$, and $(71,50)$ mm, the last robot is outside the region, but $\|\mathbf c-\mathbf q\|=4.2$ mm and $2\sigma\approx17.17$ mm satisfy the criterion. This case is covered by a test. It identifies a geometric discrepancy, not an observed frequency of reward exploitation.
+
+The internal reward acceptance criterion required the manual controller to outperform the random controller in return in 95\,\% of paired scenarios; the observed values were 89\,\%, 51\,\%, and 41\,\% in \taskReach, three-robot \taskGather, and five-robot \taskGather. The criterion was not met, and rewards were retained to preserve the comparison. Improving persistence objectives, control smoothness, simulator calibration, and transfer to hardware are directions for future work.
+
+\section{Conclusions}
+M.A.G.N.E.T.O. integrates a physically grounded environment, a custom PPO implementation, and off-policy methods to study goal-conditioned magnetic control. Dense-reward SAC achieves the best periodic evaluation success in \taskReach, and SAC+HER achieves the highest observed success in \taskGather\ for three and five robots. The HER ablation supports its usefulness under sparse rewards; PPO validation reveals similar difficulties in two implementations. Independent results show a trade-off between speed, energy indicator, and smoothness. Goal-maintenance tests and model limitations indicate that achieving the success criterion in simulation is not equivalent to permanently solving the physical problem.
+
+\section*{Code, data, and contributions}
+Source code, configurations, tests, curves, and results are available at \url{https://github.com/VANAFA/magswarm-rl}, integrated experimental version \texttt{f05f5e0}. The report, figures, and supplementary documentation correspond to the submission version. Forty-four tests and a clean installation with Python 3.12 and PyTorch CPU were verified. Statistical comparisons are reproducible from the CSV files. The scripts \texttt{generar\_figuras\_informe.py} and \texttt{generar\_figuras\_complementarias.py}, documented in the README, allow figures to be regenerated without retraining. External code sources and licenses are documented in \texttt{shared/fuentes\_externas.md}. Checkpoints are not version-controlled, and some metadata indicate a modified working tree during training, limiting exact reconstruction of the runs. Santiago Groba's contribution to the custom PPO implementation and its initial validation is acknowledged.
+
+\begin{thebibliography}{99}
+\small
+\bibitem{yang} K. Yang et al., ``Magnetic swarm intelligence of mass-produced, programmable microrobot assemblies for versatile task execution,'' \emph{Device}, 3(4), 100626, 2025. \href{https://doi.org/10.1016/j.device.2024.100626}{DOI: 10.1016/j.device.2024.100626}.
+\bibitem{magman} J. Zemánek and Z. Hurák, ``Magnetic Manipulator (MagMan): Design and Implementation in Matlab,'' Technical Computing Prague, 2013. \href{https://www.humusoft.cz/docs/papers/tcp2013/068_zemanek.pdf}{Full text}.
+\bibitem{becker} A. Becker, G. Habibi, J. Werfel, M. Rubenstein and J. McLurkin, ``Massive uniform manipulation: controlling large populations of simple robots with a common input signal,'' IROS, 2013. \href{https://doi.org/10.1109/IROS.2013.6696401}{DOI: 10.1109/IROS.2013.6696401}.
+\bibitem{abbasi} S. A. Abbasi et al., ``Autonomous 3D positional control of a magnetic microrobot using reinforcement learning,'' \emph{Nature Machine Intelligence}, 6, 92--105, 2024. \href{https://doi.org/10.1038/s42256-023-00779-2}{DOI: 10.1038/s42256-023-00779-2}.
+\bibitem{behrens} M. R. Behrens and W. C. Ruder, ``Smart magnetic microrobots learn to swim with deep reinforcement learning,'' \emph{Advanced Intelligent Systems}, 2022. \href{https://doi.org/10.1002/aisy.202200023}{DOI: 10.1002/aisy.202200023}.
+\bibitem{ng} A. Y. Ng, D. Harada and S. Russell, ``Policy invariance under reward transformations: theory and application to reward shaping,'' ICML, 1999.
+\bibitem{ppo} J. Schulman et al., ``Proximal Policy Optimization Algorithms,'' 2017. \href{https://arxiv.org/abs/1707.06347}{arXiv:1707.06347}.
+\bibitem{cleanrl} S. Huang et al., ``CleanRL: High-quality Single-file Implementations of Deep Reinforcement Learning Algorithms,'' \emph{JMLR}, 23(274), 1--18, 2022.
+\bibitem{gae} J. Schulman et al., ``High-Dimensional Continuous Control Using Generalized Advantage Estimation,'' ICLR, 2016. \href{https://arxiv.org/abs/1506.02438}{arXiv:1506.02438}.
+\bibitem{pardo} F. Pardo, A. Tavakoli, V. Levdik and P. Kormushev, ``Time Limits in Reinforcement Learning,'' ICML, PMLR 80, 4045--4054, 2018.
+\bibitem{sb3} A. Raffin et al., ``Stable-Baselines3: Reliable Reinforcement Learning Implementations,'' \emph{JMLR}, 22(268), 1--8, 2021.
+\bibitem{sac} T. Haarnoja, A. Zhou, P. Abbeel and S. Levine, ``Soft Actor-Critic: Off-Policy Maximum Entropy Deep Reinforcement Learning with a Stochastic Actor,'' ICML, 2018.
+\bibitem{her} M. Andrychowicz et al., ``Hindsight Experience\allowbreak{} Replay,'' NeurIPS, 2017.
+\bibitem{rliable} R. Agarwal et al., ``Deep Reinforcement Learning at the Edge of the Statistical Precipice,'' NeurIPS, 2021.
+\end{thebibliography}
+
+
+\section*{Declaration of artificial intelligence use}
+Generative artificial intelligence tools, particularly ChatGPT (OpenAI, GPT-5.6 and GPT-6.2 models) and Claude (Anthropic, Opus 5.5, Fable 5.1, and Fable 5.2 models), were used to assist in the following activities during the development of the project:
+\begin{itemize}
+    \item Literature research and understanding of theoretical concepts.
+    \item Development, code generation (including complete implementations, such as the environment, custom PPO, and SAC/HER), and debugging of the simulation environment and reinforcement learning algorithms.
+    \item Experimental protocol design, automated testing, and analysis of results.
+    \item Generation of visualizations, technical documentation, drafting, and review of the report.
+\end{itemize}
+The tools were used iteratively throughout the development of the project. Team members participated in defining objectives, selecting methodologies, conducting and reviewing experiments, and interpreting results.
+
+Source code, experimental configurations, collected data, and evaluation and figure-generation scripts are available in the repository, allowing the reported results to be verified and reproduced.
+
+\end{document}
