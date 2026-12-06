@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import csv
+import sys
 from pathlib import Path
 
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.ppo_sb3 import PROJECT_ROOT, ProtocolCallback, evaluate_deterministic, load_config
 
@@ -67,7 +70,7 @@ def test_evaluation_is_deterministic_and_uses_fixed_seeds():
     assert mean_reward == 1.0
 
 
-def test_callback_streams_exact_csv_schedule_and_stops_at_budget(tmp_path: Path):
+def test_callback_streams_csv_and_evaluates_final_policy(tmp_path: Path):
     output = tmp_path / "curve.csv"
     callback = ProtocolCallback(
         total_steps=10_000,
@@ -83,12 +86,14 @@ def test_callback_streams_exact_csv_schedule_and_stops_at_budget(tmp_path: Path)
         callback.num_timesteps = 5_008
         assert callback._on_step()
         callback.num_timesteps = 10_000
-        assert not callback._on_step()
+        assert callback._on_step()
+        callback.num_timesteps = 12_288
+        callback._on_training_end()
     finally:
         callback.close()
 
     with output.open(newline="", encoding="utf-8") as csv_file:
         rows = list(csv.reader(csv_file))
     assert rows[0] == ["pasos", "exito", "recompensa_media"]
-    assert [int(row[0]) for row in rows[1:]] == [5_000, 10_000]
+    assert [int(row[0]) for row in rows[1:]] == [5_000, 12_288]
     assert [float(row[1]) for row in rows[1:]] == [50.0, 50.0]

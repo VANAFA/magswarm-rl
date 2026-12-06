@@ -4,8 +4,8 @@ Uso desde la raíz del repositorio::
 
     python scripts/ppo_sb3.py --seed 0
 
-La configuración por defecto usa ``make_env("reach")`` sin modificarlo,
-100.000 pasos de entorno y evaluaciones deterministas sobre las semillas
+La configuración por defecto usa ``make_env("reach")`` con objetivos normalizados,
+100.000 pasos nominales y evaluaciones deterministas sobre las semillas
 10.000 a 10.019 cada 5.000 pasos.
 """
 
@@ -17,6 +17,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Callable, Mapping, Protocol
 
+import gymnasium as gym
+from gymnasium import spaces
 import numpy as np
 import torch.nn as nn
 import yaml
@@ -30,6 +32,39 @@ from magswarm.env import make_env
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CONFIG = PROJECT_ROOT / "configs" / "ppo_sb3.yaml"
+
+
+def make_ppo_env():
+    """Normaliza los objetivos sin modificar la fisica ni la recompensa."""
+    env = make_env("reach")
+    original = env.observation_space.spaces
+    normalized = dict(original)
+
+    keys = ("achieved_goal", "desired_goal")
+
+    for key in keys:
+        normalized[key] = spaces.Box(
+            low=-1.0,
+            high=1.0,
+            shape=original[key].shape,
+            dtype=np.float32,
+        )
+
+    def normalize(obs):
+        result = dict(obs)
+        for key in keys:
+            low = original[key].low
+            high = original[key].high
+            result[key] = (
+                2.0 * (obs[key] - low) / (high - low) - 1.0
+            ).astype(np.float32)
+        return result
+
+    return gym.wrappers.TransformObservation(
+        env,
+        normalize,
+        spaces.Dict(normalized),
+    )
 
 
 class PredictsActions(Protocol):
@@ -109,7 +144,7 @@ def validate_config(config: TrainingConfig) -> None:
     if config.seed < 0 or config.eval_seed_start < 0:
         raise ValueError("seeds must be non-negative")
     if config.total_steps % config.n_envs:
-        raise ValueError("total_steps must be divisible by n_envs for an exact interaction budget")
+        raise ValueError("total_steps must be divisible by n_envs")
     if config.total_steps % config.eval_frequency:
         raise ValueError("eval_frequency must divide total_steps")
     if config.batch_size > config.rollout_size or config.rollout_size % config.batch_size:
@@ -130,7 +165,7 @@ def evaluate_deterministic(
     model: PredictsActions,
     episodes: int,
     seed_start: int,
-    env_factory: Callable[[], Any] = lambda: make_env("reach"),
+    env_factory: Callable[[], Any] = make_ppo_env,
 ) -> tuple[float, float]:
     """Devuelve porcentaje de éxito y retorno no descontado medio."""
     returns: list[float] = []
@@ -154,7 +189,7 @@ def evaluate_deterministic(
 
 
 class ProtocolCallback(BaseCallback):
-    """Evalúa, escribe el CSV incrementalmente y aplica el presupuesto exacto."""
+    """Evalúa y escribe el CSV incrementalmente hasta completar el ultimo rollout."""
 
     def __init__(
         self,
@@ -164,7 +199,7 @@ class ProtocolCallback(BaseCallback):
         eval_episodes: int,
         eval_seed_start: int,
         output_path: Path,
-        env_factory: Callable[[], Any] = lambda: make_env("reach"),
+        env_factory: Callable[[], Any] = make_ppo_env,
         verbose: int = 0,
     ) -> None:
         super().__init__(verbose=verbose)
@@ -180,36 +215,47 @@ class ProtocolCallback(BaseCallback):
 
     def _on_training_start(self) -> None:
         self.output_path.parent.mkdir(parents=True, exist_ok=True)
-        self._csv_file = self.output_path.open("w", newline="", encoding="utf-8")
+        self._csv_file = self.output_path.open("x", newline="", encoding="utf-8")
         self._writer = csv.writer(self._csv_file)
         self._writer.writerow(["pasos", "exito", "recompensa_media"])
         self._csv_file.flush()
 
-    def _on_step(self) -> bool:
-        # num_timesteps avanza de a n_envs. Puede observar una frontera de
-        # 5.000 unos pocos pasos tarde, pero la política no cambia en medio
-        # del rollout: se evalúa la política disponible en esa frontera.
-        reached = min(self.num_timesteps, self.total_steps)
-        while self.next_evaluation <= reached:
-            success, mean_reward = evaluate_deterministic(
-                self.model,
-                episodes=self.eval_episodes,
-                seed_start=self.eval_seed_start,
-                env_factory=self.env_factory,
+    def _record_evaluation(self, steps: int) -> None:
+        success, mean_reward = evaluate_deterministic(
+            self.model,
+            episodes=self.eval_episodes,
+            seed_start=self.eval_seed_start,
+            env_factory=self.env_factory,
+        )
+        assert self._writer is not None and self._csv_file is not None
+        self._writer.writerow(
+            [steps, f"{success:.1f}", f"{mean_reward:.6f}"]
+        )
+        self._csv_file.flush()
+
+        if self.verbose:
+            print(
+                f"eval pasos={steps} "
+                f"exito={success:.1f}% recompensa_media={mean_reward:.3f}",
+                flush=True,
             )
-            assert self._writer is not None and self._csv_file is not None
-            self._writer.writerow([self.next_evaluation, f"{success:.1f}", f"{mean_reward:.6f}"])
-            self._csv_file.flush()
-            if self.verbose:
-                print(
-                    f"eval pasos={self.next_evaluation} "
-                    f"exito={success:.1f}% recompensa_media={mean_reward:.3f}",
-                    flush=True,
-                )
+
+    def _on_step(self) -> bool:
+        # Las evaluaciones intermedias usan la politica disponible
+        # en la frontera nominal del presupuesto.
+        while (
+            self.next_evaluation <= self.num_timesteps
+            and self.next_evaluation < self.total_steps
+        ):
+            self._record_evaluation(self.next_evaluation)
             self.next_evaluation += self.eval_frequency
-        return self.num_timesteps < self.total_steps
+
+        # No interrumpir un rollout antes de actualizar la politica.
+        return True
 
     def _on_training_end(self) -> None:
+        # Evaluar despues de la ultima actualizacion de PPO.
+        self._record_evaluation(self.num_timesteps)
         self.close()
 
     def close(self) -> None:
@@ -220,9 +266,9 @@ class ProtocolCallback(BaseCallback):
 
 
 def build_model(config: TrainingConfig) -> tuple[PPO, DummyVecEnv]:
-    """Crea los 16 entornos Reach sin cambios y el PPO de SB3."""
+    """Crea los entornos Reach con objetivos normalizados y el PPO de SB3."""
     train_env = make_vec_env(
-        lambda: make_env("reach"),
+        make_ppo_env,
         n_envs=config.n_envs,
         seed=config.seed,
         vec_env_cls=DummyVecEnv,
@@ -247,6 +293,14 @@ def build_model(config: TrainingConfig) -> tuple[PPO, DummyVecEnv]:
 
 def run_training(config: TrainingConfig) -> Path:
     output_path = config.output_path()
+    model_path = PROJECT_ROOT / "runs" / f"{output_path.stem}.zip"
+
+    for path in (output_path, model_path):
+        if path.exists():
+            raise FileExistsError(f"El archivo ya existe: {path}")
+
+    model_path.parent.mkdir(parents=True, exist_ok=True)
+
     callback = ProtocolCallback(
         total_steps=config.total_steps,
         eval_frequency=config.eval_frequency,
@@ -257,9 +311,10 @@ def run_training(config: TrainingConfig) -> Path:
     )
     model, train_env = build_model(config)
     try:
-        # SB3 trata total_timesteps como un mínimo. El callback detiene el
-        # vector exactamente al alcanzar el presupuesto pedido.
+        # SB3 completa el ultimo rollout antes de terminar.
         model.learn(total_timesteps=config.total_steps, callback=callback)
+        model.save(str(model_path))
+        print(f"Modelo guardado en {model_path}", flush=True)
     finally:
         callback.close()
         train_env.close()
