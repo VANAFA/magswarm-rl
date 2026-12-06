@@ -39,7 +39,7 @@ La comparación no es pareja en todo: PPO usa la recompensa densa y SAC + HER la
 ## Cómo se rehace
 
 ```bash
-python scripts/comparar.py --curvas stages/05_entrenamiento/output/comparacion_no_oficial_0112/curvas --salida /tmp/llevar
+python scripts/comparar.py --curvas archive/comparacion_no_oficial_0112/curvas --salida /tmp/llevar
 ```
 
 `scripts/comparar.py` está en la rama `comparar-rliable` (PR #6). Los IC son por bootstrap estratificado de `rliable`,

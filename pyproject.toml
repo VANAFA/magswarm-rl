@@ -12,7 +12,7 @@ dependencies = ["gymnasium>=1.0", "numpy>=1.26", "pygame>=2.5", "pyyaml>=6", "mu
 [project.optional-dependencies]
 dev = ["pytest", "matplotlib", "imageio", "magpylib>=5"]
 # rliable pide arch<8, y arch<8 no anda con pandas 3; train.py escribe logs de tensorboard
-rl = ["stable-baselines3>=2.3", "sb3-contrib>=2.3", "tensorboard", "rliable>=1.2", "pandas<3"]
+rl = ["stable-baselines3>=2.3", "sb3-contrib>=2.3", "tensorboard", "rliable>=1.2", "pandas<3", "seaborn>=0.13"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

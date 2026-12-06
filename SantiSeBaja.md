@@ -55,7 +55,7 @@ Los issues #1 a #4 (tareas de cada uno) siguen abiertos. En el #4, que es el mí
 Con 5 robots, SAC + HER da 100 % y el controlador 10 % (Nallib). No hay PPO con 5 robots.
 
 Las curvas, tablas y figuras de todo esto están en
-[`stages/05_entrenamiento/output/comparacion_no_oficial_0112/`](stages/05_entrenamiento/output/comparacion_no_oficial_0112/),
+[`archive/comparacion_no_oficial_0112/`](archive/comparacion_no_oficial_0112/),
 con un README que dice de dónde salió cada número.
 
 Qué dice esto, en corto: SAC resuelve las dos tareas y PPO no. En Llevar, SAC es el único que le gana claro al
