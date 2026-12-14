@@ -84,6 +84,7 @@ class Renderer:
         fps: int = 20,
         title: str = "MagSwarm-RL",
         style: str = "dark",
+        robot_scale: float = 1.0,
     ):
         import pygame  # local import: keep the physics importable without a display
 
@@ -103,6 +104,7 @@ class Renderer:
         self.show_hud = show_hud
         self.show_goal = show_goal
         self.fps = fps
+        self.robot_scale = float(robot_scale)  # drawing only: robots this many times their minimum on-screen size
         self.width = margin * 2 + table_px + (panel_px if show_hud else 0)
         self.height = margin * 2 + table_px
         self.ppu = table_px / params.table_size  # pixels per mm
@@ -386,10 +388,13 @@ class Renderer:
             for i, j in zip(*np.nonzero(np.triu(d < 1.1 * params.robot_size[0], 1))):
                 pg.draw.line(s, self.c["CHAIN"], self.to_px(pos[i], L), self.to_px(pos[j], L), 1)
         mdir = state.moment_dirs()
-        half_len_px = max(3.0, 0.5 * params.robot_size[0] * self.ppu)
-        half_wid_px = max(1.5, 0.5 * params.robot_size[1] * self.ppu)
+        k = self.robot_scale
+        half_len_px = max(3.0 * k, 0.5 * params.robot_size[0] * self.ppu)
+        half_wid_px = max(1.5 * k, 0.5 * params.robot_size[1] * self.ppu)
         for i in range(n):
             c = self.to_px_f(pos[i], L)
+            if k > 1:  # a halo, so an enlarged robot is still easy to find on the field map
+                pg.draw.circle(s, (255, 214, 64), (int(c[0]), int(c[1])), int(2.2 * half_len_px), 3)
             col = self.c[ROBOT_TYPES[robot_type(state.alpha[i])][1]]
             long_ax = rot[i, :, 0]
             flat = np.linalg.norm(long_ax[:2])

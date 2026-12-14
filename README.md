@@ -29,6 +29,41 @@ $env:SDL_VIDEODRIVER='dummy'; .venv\Scripts\python -m pytest -q
 $env:PYTHONUTF8='1'; .venv\Scripts\python scripts\paper_check.py   # compara el simulador con el paper (~5 min)
 ```
 
+### Demo en tiempo real
+
+[`scripts/demo_magneto.py`](scripts/demo_magneto.py) muestra las políticas de SAC + HER resolviendo Llevar y
+Juntar (3 y 5 robots) a la velocidad del equipo simulado: un segundo simulado dura un segundo en pantalla. Un
+deslizador cambia a cámara lenta (hasta ×0,1) o rápida (hasta ×8), y el panel muestra la velocidad medida, en rojo
+si la computadora no llega a la pedida. Cada robot tiene su color, y una lupa muestra a escala real el robot de Llevar o el
+enjambre de Juntar cuando se agrupa. En Juntar los objetivos se encadenan sin reiniciar el episodio; en
+Llevar cada objetivo arranca un episodio nuevo, como en la evaluación. Con un clic se elige el objetivo. Arranca
+con un recorrido automático por las tres tareas y una carrera contra el controlador manual.
+
+```powershell
+$env:PYTHONUTF8='1'; .venv\Scripts\python scripts\demo_magneto.py      # Linux: .venv/bin/python scripts/demo_magneto.py
+```
+
+Abre en pantalla completa en el monitor principal (`--windowed` para ventana, `--display 1` para otro monitor).
+Teclas: `1` `2` `3` tarea · clic objetivo (rueda: radio en Juntar) · `M` controlador manual · `C` carrera contra
+el manual · `A` recorrido automático · `←` `→` velocidad (o el deslizador) · `S` volver a tiempo real ·
+espacio pausa · `N` nueva disposición · `B` mapa de campo · `T` estelas · `V` torque · `F11` ventana o pantalla completa ·
+`D` pasar al otro monitor · `Esc` salir.
+
+La tarea `3` junta N robots (5 por defecto): `[` `]` o `AvPág` `RePág` cambian N de 2 a 30, y `--robots 20` arranca
+con 20. La política es la entrenada con 5: la observación es una grilla de densidad, así que acepta cualquier N,
+pero sólo N = 5 está evaluado. Con muchos robots la física cuesta más: con 20, esta computadora corre a ~×0,25
+del tiempo real y el panel marca en rojo la velocidad medida.
+
+`V` muestra el torque sobre cada robot: la flecha lila es el campo B en el plano en ese punto, el punto rojo es el
+polo norte del robot y el arco amarillo va del norte hacia B. Ese es el ángulo que cierra el torque m × B, así que
+su sentido es hacia donde gira el robot (se oculta con menos de 4° de desfase). Se ve mejor en cámara lenta (`←`)
+y en la lupa, que ahora también aparece en Llevar. `--torque` arranca con la vista prendida.
+
+Necesita los checkpoints en `runs/`, que no se versionan: `runs/sac_her_s0/last_model.zip` para Llevar,
+`runs/sac_her_gather_n3_s0/last_model.zip` y `runs/sac_her_gather_n5_s1/last_model.zip` para Juntar. Se pueden
+indicar otros con `--reach-model`, `--gather3-model` y `--gather5-model`. Si falta una política, esa tarea la
+resuelve el controlador manual y el panel lo indica.
+
 ## Resultados de la entrega
 
 - [Resultados experimentales consolidados](stages/06_evaluacion/output/resultados.md).
