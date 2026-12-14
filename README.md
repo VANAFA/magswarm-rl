@@ -49,10 +49,13 @@ el manual · `A` recorrido automático · `←` `→` velocidad (o el deslizador
 espacio pausa · `N` nueva disposición · `B` mapa de campo · `T` estelas · `V` torque · `F11` ventana o pantalla completa ·
 `D` pasar al otro monitor · `Esc` salir.
 
-La tarea `3` junta N robots (5 por defecto): `[` `]` o `AvPág` `RePág` cambian N de 2 a 30, y `--robots 20` arranca
-con 20. La política es la entrenada con 5: la observación es una grilla de densidad, así que acepta cualquier N,
-pero sólo N = 5 está evaluado. Con muchos robots la física cuesta más: con 20, esta computadora corre a ~×0,25
-del tiempo real y el panel marca en rojo la velocidad medida.
+La tarjeta **Robots** del panel cambia en cualquier momento la cantidad de robots de la tarea en pantalla, de 1 a
+30: se arrastra el deslizador (aplica al soltar), se usa la rueda sobre él, o `[` `]` / `AvPág` `RePág`. Cada tarea
+guarda su N, y `--robots 20` arranca con 20 la tarea de `--start` (o Juntar 5). Todas las observaciones son una
+grilla de densidad, así que cualquier política maneja cualquier N, pero sólo el N con que se entrenó está evaluado.
+El deslizador marca ese N en verde y avisa en naranja cuando el N es otro. En Llevar se lleva al objetivo el robot
+1 y los demás van de arrastre. Con muchos robots la física cuesta más: con 20, esta computadora corre a ~×0,25 del
+tiempo real y el panel marca en rojo la velocidad medida.
 
 `V` muestra el torque sobre cada robot: la flecha lila es el campo B en el plano en ese punto, el punto rojo es el
 polo norte del robot y el arco amarillo va del norte hacia B. Ese es el ángulo que cierra el torque m × B, así que

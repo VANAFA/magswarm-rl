@@ -22,9 +22,10 @@ resetting the episode. In Reach every automatic goal starts a fresh episode, as 
 stopped): chained, the Reach policy reached 21 of 25 goals; from fresh starts, 37 of 40 (median 1.3 s; the
 hand-written controller 34 of 40, median 3.4 s). A click moves the goal without a reset in both tasks.
 
-Keys: 1 Llevar, 2 Juntar 3 robots, 3 Juntar N robots (5 by default); [ ] or PgDn/PgUp change N from 2 to 30
-(the observation is a density grid, so the policy trained with 5 drives any N: only N = 5 was evaluated, and above
-~15 robots this computer may fall behind real time); click the table to place the goal (wheel: radius in Juntar);
+Keys: 1 Llevar, 2 Juntar 3 robots, 3 Juntar 5 robots; the robots slider (drag or wheel), [ ] or PgDn/PgUp change
+the robot count of the scenario on screen, 1 to 30, at any time (every observation is a density grid, so any policy
+drives any N; only the trained N was evaluated; in Llevar robot 1 is the one taken to the goal, the rest are dragged
+along; above ~15 robots this computer may fall behind real time); click the table to place the goal (wheel: radius in Juntar);
 M SAC + HER <-> hand-written controller; P the team's own PPO (Llevar: seeds 0 and 3, the best and the worst of
 five; Juntar 3: seed 0), if its weights are in runs/ (scripts/ppo_propio.py writes them, ~3.5 min a seed); C race of
 SAC + HER, PPO (when there is one) and the hand-written controller; A automatic tour (on at start);
@@ -98,8 +99,9 @@ SPEED_MIN, SPEED_MAX = 0.1, 8.0  # the speed slider: simulated seconds per wall 
 SPEED_MARKS = (0.1, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0)  # ticks; the slider snaps to them and the arrow keys step them
 STEP_BUDGET_S = 0.04  # simulation time per frame before the backlog is dropped (keeps >= ~20 fps in fast motion)
 TRAIL_S = 1.4  # trail length in simulated seconds at x1; in fast motion it grows with the speed (up to x4)
-ROBOTS_MIN, ROBOTS_MAX = 2, 30  # the variable Gather scenario (key 3)
-VARIABLE = "gather5"  # the scenario whose robot count can change; its policy was trained with 5
+ROBOTS_MIN, ROBOTS_MAX = 1, 30  # robot count, any scenario (slider, [ ] and PgUp/PgDn)
+ROBOTS_MARKS = (1, 5, 10, 15, 20, 25, 30)  # ticks of the robots slider
+VARIABLE = "gather5"  # the scenario --robots applies to
 # the team's own PPO (scripts/ppo_propio.py), with its final deterministic evaluation success from the report
 PPO_RUNS = {
     "reach": (("runs/ppo_propio_s0.pt", 0, 85), ("runs/ppo_propio_s3.pt", 3, 10)),
@@ -314,7 +316,7 @@ class Scene:
     def __init__(self, spec: Spec, controller: Controller):
         from magswarm.env import make_env
 
-        kw = {"n_particles": spec.n} if spec.task == "gather" else {}
+        kw = {"n_particles": spec.n}  # every policy sees a density grid, so any N fits its observation
         self.spec, self.controller = spec, controller
         self.env = make_env(spec.task, task_kwargs={"sparse": True}, terminate_on_success=False,
                             max_steps=10**9, **kw)
@@ -887,21 +889,28 @@ class Director:
         self.click_radius = 20.0
         self.events: list = []
         self.cache = {}
-        self.n_robots = SPECS[VARIABLE].n
+        self.n = {k: SPECS[k].n for k in SPECS}  # robots in each scenario: starts at what its policy was trained with
 
     def spec(self, key: str) -> Spec:
-        """The scenario as it is now: the variable Gather one carries the robot count chosen with [ ]."""
-        if key != VARIABLE or self.n_robots == SPECS[key].n:
+        """The scenario as it is now, with the robot count chosen for it (slider or [ ])."""
+        n = self.n[key]
+        if n == SPECS[key].n:
             return SPECS[key]
-        n = self.n_robots
+        if SPECS[key].task == "reach":
+            sub = "el robot 1 hasta el punto (tolerancia 5 mm)" + (f"; los otros {n - 1} van de arrastre" if n > 1 else "")
+            return replace(SPECS[key], n=n, title=f"LLEVAR · {n}", subtitle=sub)
         return replace(SPECS[key], n=n, title=f"JUNTAR · {n}", subtitle=f"{n} robots dentro del círculo")
 
-    def set_robots(self, delta: int):
-        n = int(np.clip(self.n_robots + delta, ROBOTS_MIN, ROBOTS_MAX))
-        if n == self.n_robots and getattr(self, "key", None) == VARIABLE:
+    def set_robots(self, n: int):
+        """Change the robot count of the current scenario and restart it with the same drivers."""
+        n = int(np.clip(n, ROBOTS_MIN, ROBOTS_MAX))
+        if n == self.n[self.key]:
             return
-        self.n_robots = n
-        self.start(VARIABLE, race=self.race if getattr(self, "key", None) == VARIABLE else False)
+        self.n[self.key] = n
+        if self.race:
+            self.start(self.key, race=True)
+        else:
+            self.start(self.key, manual=self.scenes[0].controller)
 
     def scene(self, key: str, ctrl: Controller) -> Scene:
         spec = self.spec(key)
@@ -1097,7 +1106,8 @@ class App:
                     print(f"[demo] PPO {spec.title}: {path}", flush=True)
         self.director = Director(self.controllers, self.manual, np.random.default_rng(args.seed), self.ppo)
         self.director.seed = args.seed
-        self.director.n_robots = int(np.clip(args.robots, ROBOTS_MIN, ROBOTS_MAX))
+        if args.robots is not None:
+            self.director.n[args.start or VARIABLE] = int(np.clip(args.robots, ROBOTS_MIN, ROBOTS_MAX))
         self.opts = dict(field=True, trails=True, speed=1.0, torque=bool(getattr(args, "torque", False)))
         self.speed = float(np.clip(args.speed, SPEED_MIN, SPEED_MAX))  # simulated seconds per wall second
         self.paused = False
@@ -1140,6 +1150,8 @@ class App:
         self.layout_for = None
         # speed slider (x0, x1, y, hit rect), set while drawing the panel; mouse cursor shown
         self.slider, self.dragging, self.cursor = None, False, None
+        # robots slider, the same tuple; while dragging the count only applies on release (a new scene each time)
+        self.nslider, self.ndragging, self.n_pending = None, False, None
 
     # ---- input ----
     def handle(self, ev, wall):
@@ -1150,17 +1162,30 @@ class App:
             if self.slider and self.slider[3].collidepoint(ev.pos):
                 self.dragging = True
                 self.slide_to(ev.pos[0])
+            elif self.nslider and self.nslider[3].collidepoint(ev.pos):
+                self.ndragging = True
+                self.n_pending = self.n_at(ev.pos[0])
             for v in self.views:
                 if v.contains(ev.pos):
                     d.auto = False
                     d.click_goal(v.to_mm(ev.pos))
         elif ev.type == pg.MOUSEMOTION and self.dragging:
             self.slide_to(ev.pos[0])
+        elif ev.type == pg.MOUSEMOTION and self.ndragging:
+            self.n_pending = self.n_at(ev.pos[0])
         elif ev.type == pg.MOUSEBUTTONUP and ev.button == 1:
             self.dragging = False
+            if self.ndragging:
+                self.ndragging = False
+                d.auto = False
+                d.set_robots(self.n_pending)
+                self.n_pending = None
         elif ev.type == pg.MOUSEWHEEL:
             if self.slider and self.slider[3].collidepoint(pg.mouse.get_pos()):
                 self.step_speed(ev.y)
+            elif self.nslider and self.nslider[3].collidepoint(pg.mouse.get_pos()):
+                d.auto = False
+                d.set_robots(d.n[d.key] + ev.y)
             else:
                 d.click_radius = float(np.clip(d.click_radius + 1.0 * ev.y, 16.0, 24.0))
         elif ev.type == pg.KEYDOWN:
@@ -1171,7 +1196,7 @@ class App:
                 d.start(ORDER[i])
             elif k in (pg.K_RIGHTBRACKET, pg.K_PAGEUP, pg.K_LEFTBRACKET, pg.K_PAGEDOWN):
                 d.auto = False
-                d.set_robots(1 if k in (pg.K_RIGHTBRACKET, pg.K_PAGEUP) else -1)
+                d.set_robots(d.n[d.key] + (1 if k in (pg.K_RIGHTBRACKET, pg.K_PAGEUP) else -1))
             elif k == pg.K_m:
                 d.auto = False
                 d.toggle_manual()
@@ -1210,6 +1235,11 @@ class App:
                 self.reopen()
         return True
 
+    def n_at(self, x) -> int:
+        x0, x1 = self.nslider[0], self.nslider[1]
+        u = min(1.0, max(0.0, (x - x0) / max(1, x1 - x0)))
+        return int(round(ROBOTS_MIN + u * (ROBOTS_MAX - ROBOTS_MIN)))
+
     def slide_to(self, x):
         x0, x1 = self.slider[0], self.slider[1]
         self.speed = u_to_speed((x - x0) / max(1, x1 - x0))
@@ -1226,7 +1256,7 @@ class App:
         """Hand over the speed slider, crosshair over the tables (a click places the goal)."""
         pg = self.pg
         pos = pg.mouse.get_pos()
-        if self.dragging or (self.slider and self.slider[3].collidepoint(pos)):
+        if self.dragging or self.ndragging or any(sl and sl[3].collidepoint(pos) for sl in (self.slider, self.nslider)):
             want = pg.SYSTEM_CURSOR_HAND
         elif any(v.contains(pos) for v in self.views):
             want = pg.SYSTEM_CURSOR_CROSSHAIR
@@ -1316,11 +1346,6 @@ class App:
             t = ui.text("Falta la política: corre el controlador manual", 13, MANUAL_COLOR)
             s.blit(t, (x, y))
             y += int(20 * sc)
-        elif d.key == VARIABLE and d.n_robots != SPECS[VARIABLE].n and lead.controller.learned:
-            t = ui.text(f"Política entrenada con {SPECS[VARIABLE].n} robots: con {d.n_robots} no se evaluó",
-                        13, MANUAL_COLOR)
-            s.blit(t, (x, y))
-            y += int(20 * sc)
         y += int(6 * sc)
 
         # clock and speed slider
@@ -1378,6 +1403,39 @@ class App:
         self.slider = (x0, x1, ty, pg.Rect(x + pad, ty - int(16 * sc), w - 2 * pad, int(44 * sc)))
         y += h + int(12 * sc)
 
+        # robots slider: any count in any scenario, whatever the policy was trained with
+        n_now = self.n_pending if self.n_pending is not None else d.n[d.key]
+        n_train = SPECS[d.key].n
+        off = n_now != n_train
+        h = pad + int(20 * sc) + int(40 * sc)
+        self.card(x, y, w, h)
+        t = ui.text("Robots", 14, DIM)
+        s.blit(t, (x + pad, y + pad - int(4 * sc)))
+        t = ui.text(str(n_now), 18, MANUAL_COLOR if off else TEXT, True)
+        s.blit(t, (x + pad + int(64 * sc), y + pad - int(7 * sc)))
+        note = (f"política entrenada con {n_train}" + (f": con {n_now} no se evaluó" if off else "")
+                if lead.controller.learned else "controlador manual")
+        t = ui.text(note, 13, MANUAL_COLOR if off and lead.controller.learned else DIM)
+        s.blit(t, (x + w - pad - t.get_width(), y + pad - int(4 * sc)))
+        x0, x1 = x + pad + knob, x + w - pad - knob
+        ty = y + pad + int(28 * sc)
+        pos_n = lambda n: int(x0 + (n - ROBOTS_MIN) / (ROBOTS_MAX - ROBOTS_MIN) * (x1 - x0))
+        pg.draw.rect(s, (40, 45, 60), (x0, ty - th // 2, x1 - x0, th), border_radius=th // 2)
+        kx, tx_ = pos_n(n_now), pos_n(n_train)
+        ncol = MANUAL_COLOR if off else RL_COLOR
+        if kx != tx_:
+            pg.draw.rect(s, ncol, (min(kx, tx_), ty - th // 2, abs(kx - tx_), th), border_radius=th // 2)
+        for m in ROBOTS_MARKS:
+            mx = pos_n(m)
+            pg.draw.line(s, FAINT, (mx, ty + th), (mx, ty + th + int(4 * sc)))
+            lab = ui.text(str(m), 12, TEXT if m == n_now else FAINT)
+            s.blit(lab, lab.get_rect(midtop=(mx, ty + th + int(6 * sc))))
+        pg.draw.line(s, RL_COLOR, (tx_, ty - int(9 * sc)), (tx_, ty + int(9 * sc)), max(2, int(2 * sc)))  # trained N
+        pg.draw.circle(s, ncol, (kx, ty), knob + (int(2 * sc) if self.ndragging else 0))
+        pg.draw.circle(s, TEXT, (kx, ty), max(2, int(knob * 0.4)))
+        self.nslider = (x0, x1, ty, pg.Rect(x + pad, ty - int(16 * sc), w - 2 * pad, int(40 * sc)))
+        y += h + int(12 * sc)
+
         # actuator
         st = lead.cur
         p = self.params
@@ -1415,7 +1473,7 @@ class App:
         y += h + int(12 * sc)
 
         # results
-        hints = ["1 2 3 escenario · clic objetivo · rueda radio", "[ ]  o  AvPág/RePág: robots en Juntar (2 a 30)", "M manual · P PPO · C carrera · A recorrido automático",
+        hints = ["1 2 3 escenario · clic objetivo · rueda radio", "deslizador, [ ]  o  AvPág/RePág: robots (1 a 30)", "M manual · P PPO · C carrera · A recorrido automático",
                  "← → velocidad · S tiempo real · espacio pausa", "N nuevo · B campo · T estelas · V torque · D otro monitor",
                  "F11 ventana / pantalla completa · Esc salir"]
         hint_h = len(hints) * int(17 * sc) + int(8 * sc)
@@ -1574,8 +1632,9 @@ def main():
     ap.add_argument("--gather3-model", dest="gather3_model", help="SB3 SAC checkpoint for Gather with 3 robots")
     ap.add_argument("--gather5-model", dest="gather5_model", help="SB3 SAC checkpoint for Gather with 5 robots")
     ap.add_argument("--start", choices=list(SPECS), help="start on one scenario (default: automatic tour)")
-    ap.add_argument("--robots", type=int, default=5,
-                    help=f"robots in scenario 3 (Juntar N), {ROBOTS_MIN} to {ROBOTS_MAX}; [ ] change it while running")
+    ap.add_argument("--robots", type=int,
+                    help=f"robots in the --start scenario (else in Juntar 5), {ROBOTS_MIN} to {ROBOTS_MAX}; "
+                         "the slider or [ ] change it while running")
     ap.add_argument("--race", action="store_true", help="with --start: race against the hand-written controller")
     ap.add_argument("--display", type=int, default=0, help="monitor to open on (0 = primary; D cycles them)")
     ap.add_argument("--windowed", action="store_true", help="open in a window instead of full screen (F11 toggles)")
