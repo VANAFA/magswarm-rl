@@ -10,6 +10,7 @@ el enjambre cumpla un objetivo. El alcance experimental final comprende Llevar (
 
 - Propuesta: [`stages/01_propuesta/output/propuesta.md`](stages/01_propuesta/output/propuesta.md)
 - Estado de cada etapa: [`CONTEXT.md`](CONTEXT.md)
+- Paper: [`paper_magneto.pdf`](paper_magneto.pdf) (español) · [`paper_magneto_en.pdf`](paper_magneto_en.pdf) (English)
 
 ## Correr
 
