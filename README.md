@@ -12,24 +12,6 @@ el enjambre cumpla un objetivo. El alcance experimental final comprende Llevar (
 - Estado de cada etapa: [`CONTEXT.md`](CONTEXT.md)
 - Paper: [`paper_magneto.pdf`](paper_magneto.pdf) (español) · [`paper_magneto_en.pdf`](paper_magneto_en.pdf) (English)
 
-<!-- paper:start -->
-
-## Paper
-
-[Descargar PDF](paper_magneto.pdf) · [English version](paper_magneto_en.pdf)
-
-![paper_magneto página 1](docs/paper/paper_magneto-1.png)
-![paper_magneto página 2](docs/paper/paper_magneto-2.png)
-![paper_magneto página 3](docs/paper/paper_magneto-3.png)
-![paper_magneto página 4](docs/paper/paper_magneto-4.png)
-![paper_magneto página 5](docs/paper/paper_magneto-5.png)
-![paper_magneto página 6](docs/paper/paper_magneto-6.png)
-![paper_magneto página 7](docs/paper/paper_magneto-7.png)
-![paper_magneto página 8](docs/paper/paper_magneto-8.png)
-![paper_magneto página 9](docs/paper/paper_magneto-9.png)
-
-<!-- paper:end -->
-
 ## Correr
 
 ```bash
